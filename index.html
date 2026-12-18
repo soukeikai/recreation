@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script>
+// 法人のポータル（soukeikai.github.io）で開いたときだけ、名簿確認の部品を読みこむ。「練習」のときは架空の見本だけなので、保存はしない
+if (location.hostname === 'soukeikai.github.io')
+  document.write('<script src="https://soukeikai.github.io/portal/gate.js" data-app="レクリエーション"><\/script>');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>レクリエーション｜蒼渓会</title>
+<style>
+  :root {
+    --ao: #1d5fa6; --ao-deep: #123f73; --ao-soft: #edf3fa;
+    --ink: #1c2330; --muted: #566272; --faint: #8792a0; --line: #e3e8ee; --bg: #f5f7fa; --card: #fff;
+    --plan: #1d5fa6; --plan-bg: #e8f1fb; --prep: #94500a; --prep-bg: #fdf1e3;
+    --day: #a3323f; --day-bg: #fdecee; --done: #23764a; --done-bg: #e5f3ea; --idle: #566272; --idle-bg: #eef1f5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Zen Kaku Gothic New', 'Hiragino Sans', 'BIZ UDPGothic', 'Yu Gothic UI', system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.65; font-size: 15px; -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--ao); outline-offset: 2px; }
+  .page { max-width: 980px; margin: 0 auto; padding: 0 20px 96px; }
+
+  header.top { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .top-in { max-width: 980px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  .brand small { font-size: 11px; font-weight: 700; color: var(--prep); background: var(--prep-bg); border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: 2px; }
+  nav { display: flex; gap: 2px; }
+  nav button { padding: 9px 13px; border-radius: 10px; font-weight: 700; color: var(--muted); font-size: 14px; white-space: nowrap; }
+  nav button[aria-current=true] { color: var(--ao); background: var(--ao-soft); }
+  .fac { margin-left: auto; display: flex; background: #eaeef3; border-radius: 11px; padding: 3px; }
+  .fac button { padding: 7px 14px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .fac button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+
+  h1 { font-size: 25px; line-height: 1.4; }
+  h2 { font-size: 17px; margin: 36px 0 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  h2 small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  h2 .r { margin-left: auto; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .pad { padding: 18px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 12px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .btn.main { background: var(--ao); color: #fff; } .btn.main:hover { background: var(--ao-deep); }
+  .btn.line { background: #fff; border: 1px solid #cfd7e0; color: var(--ao); } .btn.line:hover { background: var(--ao-soft); }
+  .btn.s { min-height: 38px; padding: 0 13px; font-size: 13px; }
+  .text { color: var(--ao); font-weight: 700; font-size: 13px; padding: 8px 4px; }
+  .text.del { color: #9a3a33; }
+  .x { width: 40px; height: 40px; border-radius: 10px; color: var(--faint); font-size: 18px; flex-shrink: 0; } .x:hover { background: #f4e9e8; color: #9a3a33; }
+
+  .st { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .st.plan { color: var(--plan); background: var(--plan-bg); } .st.prep { color: var(--prep); background: var(--prep-bg); }
+  .st.off { color: var(--idle); background: var(--idle-bg); } .st.acct { color: var(--prep); background: var(--prep-bg); }
+  .st.day, .st.report { color: var(--day); background: var(--day-bg); } .st.done { color: var(--done); background: var(--done-bg); }
+
+  /* つぎのレク */
+  .next { margin-top: 24px; background: var(--ao-deep); color: #fff; border-radius: 20px; padding: 24px 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .next .when { font-size: 14px; opacity: .85; } .next .ttl { font-size: 26px; font-weight: 700; line-height: 1.4; margin: 2px 0 4px; }
+  .next .left { font-size: 14px; } .next .left b { font-size: 34px; line-height: 1.2; margin: 0 4px; }
+  .next .btn { background: #fff; color: var(--ao-deep); margin-top: 14px; }
+  .next h3 { font-size: 13px; opacity: .85; margin-bottom: 6px; }
+  .next li { list-style: none; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.18); font-size: 14px; display: flex; gap: 10px; justify-content: space-between; }
+  .next li span:last-child { opacity: .8; white-space: nowrap; font-size: 13px; }
+
+  /* 1年の流れ */
+  .year > button, .year > div { display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 12px 18px; min-height: 58px; }
+  .year > * + * { border-top: 1px solid var(--line); }
+  .year > button:hover { background: #f8fafc; }
+  .year .m { font-weight: 700; font-size: 17px; } .year .m small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 1px; }
+  .year .t { font-weight: 700; } .year .d { font-size: 13px; color: var(--muted); } .year .none { color: var(--faint); font-weight: 400; }
+  .year .now .m { color: var(--ao); }
+
+  /* 詳細 */
+  .back { margin: 14px 0 4px; }
+  .head { display: flex; gap: 12px 20px; align-items: flex-end; flex-wrap: wrap; } .head .g { flex: 1; min-width: 240px; }
+  .tabs { display: flex; margin: 20px 0 22px; border-bottom: 1px solid #d5dce4; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { padding: 12px 18px; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button[aria-selected=true] { color: var(--ao); border-color: var(--ao); }
+  .tabs .n, nav .n, .fac .n { display: inline-block; min-width: 19px; text-align: center; font-size: 11px; background: var(--prep-bg); color: var(--prep); border-radius: 999px; padding: 0 5px; margin-left: 5px; vertical-align: 1px; }
+
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; } .grid > * { grid-column: span 2; min-width: 0; } .grid .w6 { grid-column: span 6; } .grid .w4 { grid-column: span 4; } .grid .w3 { grid-column: span 3; }
+  label.f { display: block; font-size: 13px; font-weight: 700; color: var(--muted); } label.f > * { margin-top: 4px; font-weight: 400; color: var(--ink); }
+  input:not([type=checkbox]), textarea, select { width: 100%; border: 1px solid #cbd3dd; border-radius: 10px; padding: 9px 11px; font-size: 16px; background: #fff; min-height: 44px; }
+  textarea { min-height: 84px; resize: vertical; line-height: 1.6; display: block; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--ao); box-shadow: 0 0 0 3px rgba(29,95,166,.13); }
+  input::placeholder, textarea::placeholder { color: #9aa4b0; }
+  .yen { position: relative; display: block; } .yen input { padding-right: 32px; text-align: right; } .yen::after { content: '円'; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 42px; padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid #cbd3dd; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip.on { background: var(--ao); border-color: var(--ao); color: #fff; font-weight: 700; }
+  .chip.no { background: var(--idle-bg); border-color: var(--idle-bg); color: var(--idle); }
+  .chip.unk { border-style: dashed; color: var(--muted); }
+  .chip.sel { box-shadow: 0 0 0 3px rgba(29,95,166,.35); border-color: var(--ao); font-weight: 700; }
+  .chip.ok { background: var(--done-bg); border-color: #a9d3ba; color: var(--done); font-weight: 700; }
+  .legend { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+
+  .rows > div { display: flex; gap: 8px; align-items: center; padding: 8px 0; } .rows > div + div { border-top: 1px solid var(--line); }
+  .rows .time { width: 118px; flex-shrink: 0; } .rows .who { width: 180px; flex-shrink: 0; } .rows .date { width: 158px; flex-shrink: 0; } .rows .g { flex: 1; min-width: 0; }
+  .check { width: 24px; height: 24px; accent-color: var(--ao); flex-shrink: 0; cursor: pointer; margin: 8px; }
+  .gone input.g { color: var(--faint); text-decoration: line-through; }
+  .late { color: var(--day); font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  .cars { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 14px; }
+  .car { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 14px; }
+  .car.ready { border-color: var(--ao); box-shadow: 0 0 0 2px rgba(29,95,166,.15); }
+  .car .h { display: flex; align-items: center; font-weight: 700; gap: 8px; } .car .h .x { margin-left: auto; margin-right: -8px; }
+  .guide { margin-top: 18px; background: #fff; border: 2px solid var(--ao); border-radius: 18px; padding: 16px 20px 12px; } .guide h2 { margin: 12px 0 2px; font-size: 20px; } .guide p { font-size: 14px; } .guide .gh { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--ao); } .guide .ex { margin-top: 10px; align-items: center; } .guide .ex .chip { text-align: left; border-radius: 14px; }
+  .prog { height: 6px; background: var(--ao-soft); border-radius: 9px; margin-top: 6px; overflow: hidden; } .prog i { display: block; height: 100%; background: var(--ao); border-radius: 9px; }
+  .guide ol { list-style: none; margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; } .guide li button { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 42px; text-align: left; font-size: 14px; } .guide li span { width: 25px; height: 25px; border-radius: 50%; background: var(--idle-bg); color: var(--idle); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0; } .guide li.ok { color: var(--muted); } .guide li.ok span { background: var(--done-bg); color: var(--done); } .guide li.cur { font-weight: 700; } .guide li.cur span { background: var(--ao); color: #fff; }
+  .hit { animation: hit 1.8s; border-radius: 10px; } @keyframes hit { 0%, 60% { box-shadow: 0 0 0 4px rgba(29,95,166,.35); } 100% { box-shadow: none; } } @media (prefers-reduced-motion: reduce) { .hit { animation: none; outline: 3px solid var(--ao); } }
+  #chip { font-size: 12px; } #chip .text { font-size: 12px; min-height: 32px; padding: 2px 4px; } .facs { display: flex; align-items: center; gap: 8px; margin-left: auto; } .facs select { width: auto; min-height: 42px; font-weight: 700; }
+  .idea { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .idea h3 { font-size: 18px; line-height: 1.45; } .idea p { font-size: 14px; } .idea .btn { margin-top: auto; }
+  .loop { padding: 12px 0; display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; } .loop + .loop { border-top: 1px solid var(--line); } .loop .g { flex: 1 1 260px; } .loop .chips { flex-shrink: 0; }
+  .m td small { display: block; font-size: 11px; line-height: 1.3; } .m .pl, .m .pl td { color: var(--faint); } .m td .yen { display: inline-block; width: 96px; } .m td .yen input { min-height: 38px; font-size: 14px; padding: 4px 28px 4px 6px; }
+  .car .seat { font-size: 13px; font-weight: 400; color: var(--muted); } .car .seat.over { color: var(--day); font-weight: 700; }
+  .car select { margin: 6px 0 10px; } .car .btn { width: 100%; margin-top: 10px; }
+  .seg { display: inline-flex; background: #eaeef3; border-radius: 10px; padding: 3px; } .seg button { padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--muted); } .seg button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+
+  .cost { padding: 14px 18px; } .cost + .cost { border-top: 1px solid var(--line); }
+  .cost .l { display: grid; grid-template-columns: 1.5fr 1.15fr 1fr 1.2fr 1fr 40px; gap: 8px; align-items: end; }
+  .opts { margin-top: 10px; padding-left: 14px; border-left: 3px solid var(--ao-soft); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .opts .o { display: flex; gap: 4px; align-items: center; } .opts .o > input { width: 150px; } .opts .o .yen { width: 104px; } .opts .x { width: 32px; }
+  .scroll { overflow-x: auto; }
+  table.m { border-collapse: collapse; width: 100%; font-size: 14px; white-space: nowrap; }
+  .m th, .m td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); } .m th { font-size: 12px; color: var(--muted); font-weight: 700; } .m th:first-child, .m td:first-child { text-align: left; position: sticky; left: 0; background: #fff; }
+  .m td select { min-height: 38px; padding: 4px 6px; font-size: 14px; min-width: 130px; } .m tfoot td { font-weight: 700; border-bottom: 0; } .m .sep td { font-size: 12px; font-weight: 700; color: var(--muted); background: #f8fafc; }
+  .m .minus { color: var(--day); font-weight: 700; } .m .back-y { color: var(--done); font-weight: 700; }
+  .sum { display: flex; flex-wrap: wrap; gap: 10px 34px; padding: 16px 18px; } .sum div { font-size: 13px; color: var(--muted); } .sum b { display: block; font-size: 22px; color: var(--ink); line-height: 1.35; }
+
+  .note { border-radius: 12px; padding: 12px 16px; font-size: 14px; } .note.info { background: var(--ao-soft); color: var(--ao-deep); } .note.warn { background: var(--prep-bg); color: #6d3a08; } .note.ok { background: var(--done-bg); color: #17553a; } .note + .note { margin-top: 8px; }
+  .note ul { padding-left: 1.2em; }
+  .tl { list-style: none; } .tl li { display: grid; grid-template-columns: 66px 1fr; gap: 12px; padding: 13px 18px; } .tl li + li { border-top: 1px solid var(--line); } .tl time { font-weight: 700; font-size: 18px; } .tl .p { font-size: 17px; } .tl .w { font-size: 13px; color: var(--muted); }
+  .tl li.now { background: var(--ao-soft); }
+  .voice { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; } .voice + .voice { border-top: 1px solid var(--line); } .voice .g { flex: 1; white-space: pre-wrap; }
+  .tag { font-size: 11px; font-weight: 700; color: var(--muted); background: var(--idle-bg); border-radius: 6px; padding: 2px 8px; white-space: nowrap; margin-top: 3px; }
+  .docs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .empty { padding: 26px 18px; text-align: center; color: var(--muted); font-size: 14px; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+
+  .modal { position: fixed; inset: 0; background: rgba(20,30,45,.42); display: grid; place-items: center; padding: 16px; z-index: 40; } .modal > div { background: #fff; border-radius: 20px; padding: 24px; width: 100%; max-width: 480px; max-height: 92vh; overflow: auto; display: grid; gap: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 14px; z-index: 60; display: flex; gap: 14px; align-items: center; max-width: calc(100% - 32px); } .toast button { color: #a9cdf5; font-weight: 700; min-height: 32px; white-space: nowrap; }
+
+  /* 印刷する紙 */
+  #paper { position: fixed; inset: 0; background: #dfe4ea; overflow: auto; z-index: 50; padding: 70px 12px 40px; }
+  #paper .ctl { position: fixed; top: 0; left: 0; right: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 10px; justify-content: center; z-index: 2; }
+  .sheet { background: #fff; width: 210mm; max-width: 100%; min-height: 280mm; margin: 0 auto; padding: 15mm 15mm; font-size: 11pt; line-height: 1.6; }
+  .sheet h1 { font-size: 18pt; text-align: center; margin-bottom: 3mm; } .sheet .o { text-align: right; font-size: 10pt; margin-bottom: 3mm; } .sheet h3 { font-size: 12pt; margin: 6mm 0 2mm; }
+  .sheet table { width: 100%; border-collapse: collapse; } .sheet th, .sheet td { border: 1px solid #555; padding: 2mm 2.5mm; text-align: left; vertical-align: top; font-size: 10.5pt; } .sheet th { width: 26mm; background: #f1f3f5; font-weight: 700; } .sheet td.pre { white-space: pre-wrap; } .sheet table.list th { width: auto; } .sheet td.n, .sheet th.n { text-align: right; }
+  .sheet .stamp { margin: 5mm 0 0 auto; width: 56mm; } .sheet .stamp th { width: 28mm; text-align: center; } .sheet .stamp td { height: 20mm; }
+  .sheet.big { font-size: 15pt; } .sheet.big h1 { font-size: 26pt; } .sheet.big th, .sheet.big td { font-size: 14pt; padding: 3mm; } .sheet.big .catch { text-align: center; margin-bottom: 6mm; } .carp { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; } .carp > div { border: 1px solid #555; padding: 3mm 4mm; break-inside: avoid; } .carp b { font-size: 13pt; }
+
+  @media (max-width: 720px) {
+    .page { padding: 0 14px 80px; } .top-in { padding: 8px 14px; } nav { order: 3; width: 100%; } nav button { flex: 1; padding: 9px 4px; }
+    .next { grid-template-columns: 1fr; padding: 20px; gap: 18px; } .grid > *, .grid .w3, .grid .w4 { grid-column: span 6; } .grid > .half { grid-column: span 3; }
+    .tabs button { padding: 12px 13px; } .rows > div { flex-wrap: wrap; } .rows .g { flex: 1 1 60%; } .rows .who { flex: 1; width: auto; }
+    .rows.task > div, .rows.sch > div { padding: 12px 0; }
+    .cost .l { grid-template-columns: 1fr 1fr; } .cost .l > :first-child { grid-column: 1 / -1; } .sheet { padding: 8mm 6mm; }
+  }
+  @media print { body { background: #fff; } #app, .toast, .modal, #paper .ctl { display: none !important; } #paper { position: static; padding: 0; background: #fff; overflow: visible; } .sheet { width: auto; min-height: 0; padding: 0; } @page { size: A4; margin: 14mm; } }
+</style>
+</head>
+<body>
+<div id="app"></div><div id="over"></div>
+<script>
+'use strict';
+/* ───────── 道具 ───────── */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const num = v => { const n = Number(String(v ?? '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[^\d.-]/g, '')); return Number.isFinite(n) ? Math.round(n) : 0; };
+const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const today = () => iso(new Date());
+const diff = s => Math.round((parse(s) - parse(today())) / 864e5);
+const jp = s => { if (!s) return '日にちはまだ'; const d = parse(s); return `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`; };
+const reiwa = s => { if (!s) return ''; const d = parse(s); return `令和${d.getFullYear() - 2018}年${jp(s)}`; };
+const fyOf = s => { const d = parse(s); return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; };
+const fyMonths = fy => Array.from({ length: 12 }, (_, i) => `${fy + (i > 8 ? 1 : 0)}-${pad((i + 3) % 12 + 1)}`);
+
+/* ───────── データ ─────────
+   ポータルで開いたとき（SERVER）：共有ドライブのデータを「受付係（Apps Script）」を通して読み書きする。この端末には残さない。
+   自分のパソコン・練習（?demo）：架空の見本を、この端末のブラウザの中だけに置く。 */
+const LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname), TEST = LOCAL && /[?&]server=test\b/.test(location.search), DEMO = /[?&]demo\b/.test(location.search);
+const SERVER = !DEMO && (location.hostname === 'soukeikai.github.io' || TEST);
+const SRV_URL = 'https://script.google.com/macros/s/AKfycbyrIUbO2X3cz3MwdyJXLl3HHIApp_pV6os6H71-6JFhArTacBxomVJDOwnapWVpSRMgJg/exec';   // 受付係のウェブアプリの URL（秘密の鍵ではない）
+const KEY = 'recreation-proto-v4';
+const FACS = { kale: 'ケール', sava: 'サヴァ', lavie: 'ラヴィ', voyage: 'ボヤージュ', bonheur: 'ボヌール', gh: 'グループホーム', camarade: 'カマラド' };
+// 報告の種類。いまはレクリエーションだけ。研修・防災訓練・プログラムなどは、ここに足して増やす
+const KINDS = { rec: 'レクリエーション' };
+let db, saveFailed = false, LC = {};   // LC＝積立の計算の写し。データが変わるたびに捨てる
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.v === 3) return d; } catch (_) {} return seed(); }
+function save() { LC = {}; if (SERVER) { srvTrack(); return; } try { localStorage.setItem(KEY, JSON.stringify(db)); saveFailed = false; } catch (_) { if (!saveFailed) toast('保存できませんでした。画面は閉じないでください'); saveFailed = true; } }
+
+const TASKS = [[-30, '前の月のミーティングで役割を分ける'], [-21, 'お店・施設を予約する'], [-14, 'メンバーに行くかどうかを聞く'], [-14, 'ほかの事業所に車を借りる連絡をする'], [-3, '人数をお店に伝える'], [-1, '昼の薬とお金を車ごとに分ける'], [-1, '救急箱・車のガソリンを確かめる'], [3, '会計と報告をまとめる']];
+const ROLES = ['車を借りる・返す', '昼の薬', '写真', 'Facebook投稿', 'お金'];
+const ITEMS = ['昼の薬・とん服', '救急箱', '飲みもの', 'ゴミ袋', '事業所の携帯電話'];
+function blank(fac, o) {
+  return Object.assign({ id: uid(), fac, title: '', ym: '', date: '', place: '', purpose: '', meet: '09:30', depart: '', end: '', rain: '', leads: [],
+    part: {}, staff: {}, pay: {}, absent: {}, loop: {}, lock: null, noLearn: false, noCar: false, tmp: false, schedule: [], tasks: [], roles: ROLES.map(w => ({ id: uid(), what: w, who: '' })), items: ITEMS.map(w => ({ id: uid(), what: w, ok: false })),
+    cars: [], cap: 1500, aid: 3000, costs: [], receipts: [], roll: { go: {}, back: {} }, voices: [], story: '', good: '', nextTime: '', photo: '', fixed: false, done: false, doneAt: '', acct: false, sum: null, docs: {}, off: false, kind: 'rec', reporter: '', guests: '', nextDate: '', fromId: '' }, o);
+}
+const makeTasks = date => TASKS.map(([n, what]) => ({ id: uid(), what, off: n, due: date ? addDays(date, n) : '', who: '', ok: false }));
+
+function seed() {
+  const people = [], mk = (fac, kind, names) => names.map(name => { const p = { id: uid(), fac, kind, name, on: true, from: '', to: '', trial: false, carry: {} }; people.push(p); return p.id; });
+  const sm = mk('sava', 'm', ['すずめ', 'つばめ', 'ひばり', 'かもめ', 'うぐいす', 'めじろ', 'ふくろう', 'かわせみ', 'つぐみ', 'ちどり', 'ほおじろ', 'やまがら']);
+  const ss = mk('sava', 's', ['けやき', 'くすのき', 'かえで', 'ひのき']);
+  const vm = mk('voyage', 'm', ['すみれ', 'たんぽぽ', 'ききょう', 'あじさい', 'なでしこ', 'りんどう', 'ひまわり', 'こすもす', 'つつじ', 'あやめ', 'すいせん', 'れんげ', 'さざんか', 'もくれん']);
+  const vs = mk('voyage', 's', ['しらかば', 'いちょう', 'もみの木', 'さくらぎ', 'くぬぎ']);
+  const lm = mk('lavie', 'm', ['いるか', 'らっこ', 'ぺんぎん', 'あざらし', 'くじら', 'まんぼう', 'ひとで', 'かめ', 'くらげ', 'さんご']);
+  const ls = mk('lavie', 's', ['なぎさ', 'みなと', 'はまべ']);
+  const cars = [['lavie', 'ラヴィ大型', 10], ['lavie', 'ボクシー', 7], ['sava', 'ノア', 7], ['sava', 'ワゴン', 8], ['sava', 'ラヴィ車（借りる）', 7], ['voyage', 'ノア', 7], ['voyage', 'シエンタ', 6], ['voyage', '軽A', 4], ['voyage', '軽B', 4], ['voyage', 'カマラド軽（借りる）', 4]].map(([fac, name, seats]) => ({ id: uid(), fac, name, seats, on: true }));
+  const car = (fac, n) => cars.filter(c => c.fac === fac)[n].id, go = (a, v = 'go') => Object.fromEntries(a.map(x => [x, v]));
+  const T = today(), E = [];
+  const sch = a => a.map(([t, what, who = '']) => ({ id: uid(), t, what, who }));
+  const cost = o => Object.assign({ id: uid(), name: '', who: 'm', kind: 'same', amount: 0, from: 'rec', opts: [], picks: {}, amts: {} }, o);
+
+  const d1 = addDays(T, 7), cake = [{ id: uid(), n: 'いちごショート', p: 430 }, { id: uid(), n: 'チーズケーキ', p: 350 }, { id: uid(), n: '卵・乳なしケーキ', p: 300 }];
+  const picks = {}; sm.slice(0, 8).forEach((id, i) => picks[id] = cake[i % 3].id);
+  const e1 = blank('sava', { title: '冬のお楽しみ会', ym: d1.slice(0, 7), date: d1, place: 'サヴァ 食堂', purpose: 'みんなで食べて笑って、1年をねぎらい合う', meet: '09:30', end: '14:00', rain: '行う', leads: [ss[0], ss[2]], reporter: ss[0], part: Object.assign(go(sm.slice(0, 9)), { [sm[10]]: 'no' }), staff: go(ss), cap: 2000, aid: 2000, fixed: true,
+    schedule: sch([['09:30', '朝の会', 'けやき'], ['10:00', '映画を見る', 'かえで'], ['12:00', 'みんなで昼食', 'くすのき'], ['12:50', 'ビンゴ大会', 'ひのき'], ['14:00', '送り', 'かえで']]),
+    costs: [cost({ name: 'ケーキ', who: 'm', kind: 'each', opts: cake, picks }), cost({ name: '飲みもの・お菓子', who: 'all', amount: 300 }), cost({ name: 'ビンゴの景品', kind: 'same', amount: 500 }), cost({ name: 'チキン・スープ', amount: 190, from: 'meal' })] });
+  e1.tasks = makeTasks(d1); e1.tasks.forEach((t, i) => { t.ok = i < 2; t.who = ['けやき', 'けやき', 'かえで', 'ひのき'][i] || ''; });
+  E.push(e1);
+  const d2 = addDays(T, -92); E.push(blank('sava', { title: '湖とほうとうの日帰り旅', ym: d2.slice(0, 7), date: d2, place: '湖のほとり・美術館', purpose: '季節の景色とその土地の味を楽しむ', meet: '08:20', end: '16:30', leads: [ss[1]], part: Object.assign(go(sm.slice(0, 10)), { [sm[11]]: 'no' }), staff: go(ss.slice(0, 3)), cap: 3500, aid: 2000, fixed: true, done: true, acct: true, reporter: ss[1], doneAt: addDays(d2, 4),
+    costs: [cost({ name: '入館料', who: 'all', amount: 900 }), cost({ name: '昼食', who: 'all', amount: 1650 }), cost({ name: 'お茶', who: 'all', amount: 100 })], receipts: [{ id: uid(), what: '入館料', amount: 11700 }, { id: uid(), what: '昼食', amount: 21450 }, { id: uid(), what: 'お茶', amount: 1300 }],
+    voices: [{ id: uid(), k: 'm', tx: 'コンサートがきれいだった。また行きたい' }, { id: uid(), k: 's', tx: '移動が長く、途中の休けいがもう1回ほしかった' }], story: '音楽の演奏を聞いたあと、湖のそばを歩いて昼食へ。買いものの時間も楽しめた。', good: '3台に分かれたので、ゆったり動けた。', nextTime: '移動の途中に休けいを1回足す\n昼食は前もって選んでもらう' }));
+
+  const d3 = addDays(T, -1);
+  const v1 = blank('voyage', { title: '卓球とカラオケ', ym: d3.slice(0, 7), date: d3, place: '駅前の遊び場 と ファミレス', purpose: '地域のお店を使って、暮らしの幅を広げる', meet: '09:50', depart: '10:00', end: '14:00', rain: '行う', leads: [vs[0], vs[2]], reporter: vs[0], part: Object.assign(go(vm.slice(0, 11)), go(vm.slice(11), 'no')), staff: go(vs.slice(0, 4)), absent: { [vm[10]]: 1 }, pay: { [vm[9]]: 'self' }, cap: 1500, aid: 2000, fixed: true,
+    schedule: sch([['10:00', 'ボヤージュを出発'], ['10:30', 'カラオケ・卓球', 'しらかば'], ['12:45', '昼食', 'いちょう'], ['14:00', 'ボヤージュに到着']]), costs: [cost({ name: '遊び場', amount: 1120 }), cost({ name: '昼食（人ごと）', who: 'all', kind: 'free', amts: Object.fromEntries([...vm.slice(0, 11), ...vs.slice(0, 4)].map((x, i) => [x, [714, 800, 1000][i % 3]])) })],
+    voices: [{ id: uid(), k: 'm', tx: 'ひさしぶりに歌えてうれしかった' }] });
+  v1.cars = [{ id: uid(), car: car('voyage', 0), driver: vs[0], go: vm.slice(0, 6), back: vm.slice(0, 6) }, { id: uid(), car: car('voyage', 1), driver: vs[1], go: vm.slice(6, 10).concat(vs[3]), back: vm.slice(6, 10).concat(vs[3]) }, { id: uid(), car: car('voyage', 2), driver: vs[2], go: [vm[10]], back: [] }];
+  v1.tasks = makeTasks(d3); v1.tasks.forEach((t, i) => t.ok = i < 7); E.push(v1);
+  const d4 = addDays(T, -50); const v2 = blank('voyage', { title: '湖のまわりを散策', ym: d4.slice(0, 7), date: d4, place: '湖畔の公園', purpose: '外の空気を吸って気分を変える', leads: [vs[1]], part: go(vm.slice(0, 12)), staff: go(vs.slice(0, 4)), cap: 2500, fixed: true, done: true, acct: true, reporter: vs[1], doneAt: addDays(d4, 3), costs: [cost({ name: '昼食とおやつ', amount: 2300 })], receipts: [{ id: uid(), what: '昼食とおやつ', amount: 27600 }], story: '紅葉を見ながらゆっくり歩いた。', good: '少人数の組に分かれたので話しやすかった。', nextTime: '行く・行かないは、早めに本人に聞いておく。' }); E.push(v2);
+  const d5 = addDays(T, 34); const v3 = blank('voyage', { title: '新年おたのしみ会', ym: d5.slice(0, 7), date: d5, place: 'ボヤージュ 食堂', leads: [vs[3]], cap: 1200 }); v3.tasks = makeTasks(d5); E.push(v3);
+  // 途中で入所した人・体験の人（架空）
+  const P = id => people.find(p => p.id === id), M = n => { const d = parse(T.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
+  P(sm[8]).from = M(0); P(vm[8]).from = M(0); const trial = mk('voyage', 'm', ['つばき'])[0]; P(trial).trial = true; v1.part[trial] = 'go'; v1.costs[1].amts[trial] = 800; v1.cars[2].go.push(trial); v1.cars[2].back.push(trial);
+  E.forEach(e => [sm[8], vm[8]].forEach(x => { if (e.date && e.date.slice(0, 7) < M(0)) delete e.part[x]; }));   // 入所する前のレクにはいない
+  // 去年の分（アイデア用）
+  const old = (fac, n, title, place, pur, per, story, voice, good, next) => { const d = addDays(T, n), m = { sava: sm, lavie: lm, voyage: vm }[fac].slice(0, 8), f = { sava: ss, lavie: ls, voyage: vs }[fac]; E.push(blank(fac, { title, place, purpose: pur, date: d, ym: d.slice(0, 7), leads: [f[0]], reporter: f[0], part: go(m), staff: go(f.slice(0, 2)), fixed: true, done: true, acct: true, doneAt: addDays(d, 1), schedule: sch([['10:00', '出発'], ['10:30', title], ['12:00', '昼食'], ['14:00', '到着']]), costs: per ? [cost({ name: '費用', amount: per })] : [], story, good, nextTime: next, voices: [{ id: uid(), k: 'm', tx: voice }] })); };
+  old('voyage', -338, '初もうでと甘味', '近くの神社', '新しい年の願いを言葉にする', 900, 'お参りのあと、みんなで温かい甘味を食べた。', 'おみくじが楽しかった', '歩く距離がちょうどよかった。', '足もとが冷えるので、ひざかけを持っていく。');
+  old('sava', -325, 'いちご狩り', '観光農園', '旬のものを味わう', 1800, '30分の食べ放題。作っている人の話も聞けた。', '甘くて、もっと食べたかった', '予約を平日にしたので空いていた。', '手ふきを多めに持っていく。');
+  old('lavie', -330, '買いものツアー', 'ショッピングモール', '自分で選ぶ楽しさを味わう', 1000, '小さな組に分かれて買いものをした。', '自分で選べてうれしかった', '2人に1人の職員で、ゆっくり回れた。', '集合場所を写真で見せておく。');
+  old('lavie', -40, '紅葉と外食', '山のふもとの公園', '季節を感じる', 1200, '車いすでも通れる道を選んで散策した。', '葉っぱがきれいだった', '下見で道を確かめておいてよかった。', 'トイレの場所を先に調べておく。');
+  const d6 = addDays(T, -9); E.push(blank('lavie', { title: 'クリスマス会', ym: d6.slice(0, 7), date: d6, place: 'ラヴィ ホール', purpose: '音楽と食事で季節を楽しむ', leads: [ls[0]], reporter: ls[0], part: go(lm.slice(0, 8)), staff: go(ls), cap: 0, fixed: true, schedule: sch([['10:30', '歌と演奏'], ['12:00', '昼食'], ['13:30', 'プレゼント交換']]) }));
+  const d7 = addDays(T, -119); E.push(blank('lavie', { title: 'ウクレレ演奏会', ym: d7.slice(0, 7), date: d7, place: 'ラヴィ ホール', purpose: '生の音楽にふれる', leads: [ls[1]], reporter: ls[1], part: go(lm), staff: go(ls), guests: '講師1人', cap: 0, fixed: true, done: true, acct: true, doneAt: addDays(d7, 1), story: '講師を招いて演奏を聞いた。後半はみんなで歌い、楽器にもさわらせてもらった。', voices: [{ id: uid(), k: 'm', tx: 'いっしょに歌えて楽しかった' }], nextTime: '知っている曲を前もって聞いておく。' }));
+  return { v: 3, fac: 'sava', people, cars, events: E, set: SET0() };
+}
+// 事業所ごとのはじめの設定。サヴァ・ボヤージュは今の表から。ほかは「名簿・設定」で入れてもらう
+const SET0 = () => Object.fromEntries(Object.keys(FACS).map(f => [f, { month: ['sava', 'voyage'].includes(f) ? 1500 : 0, staff: ['sava', 'voyage'].includes(f) ? 3000 : 0, short: 'own' }]));
+const money0 = fac => ({ cap: num(db.set[fac].month) ? 1500 : 0, aid: num(db.set[fac].staff) });
+const MY = () => SERVER && srv.user ? srv.user.facs : Object.keys(FACS);
+const allEv = () => db.events.concat(db.ideas || []), evBy = id => allEv().find(e => e.id === id);
+const sumOf = ev => { const l = calc(ev).rows.filter(r => r.p.kind === 'm'); return { n: l.length, avg: l.length ? Math.round(l.reduce((a, r) => a + r.total, 0) / l.length) : 0 }; };
+
+/* ───────── 受付係とのやりとり ─────────
+   直したら、変わった粒だけを1.5秒ほどまとめて送る。30秒ごとに、ほかの人の変更を受け取る。
+   参加・人数の確認・感想などは1つずつ別の粒なので、何人かで同時に押しても両方残る */
+const srv = { user: null, rev: 0, snap: {}, queue: new Map(), timer: null, busy: false, loaded: false, state: 'ok', err: '', others: [], staff: {}, delta: null };
+const F_MAP = ['part', 'staff', 'pay', 'absent', 'loop'], F_ARR = ['schedule', 'tasks', 'roles', 'items', 'cars', 'costs', 'receipts', 'voices'];
+function flat() {
+  const out = {}, put = (st, k, v) => { if (v !== undefined) out[st + '|' + k] = JSON.stringify(v); };
+  db.people.forEach(p => put('people', p.id, p)); db.cars.forEach(c => put('cars', c.id, c)); Object.entries(db.set).forEach(([f, v]) => put('set', f, v));
+  db.events.forEach(e => Object.entries(e).forEach(([k, v]) => {
+    const at = e.id + '/' + k;
+    if (F_MAP.includes(k)) Object.entries(v || {}).forEach(([q, x]) => put('ev', at + '/' + q, x));
+    else if (k === 'roll') ['go', 'back'].forEach(l => Object.entries(v[l] || {}).forEach(([q, x]) => put('ev', at + '/' + l + '~' + q, x)));
+    else if (F_ARR.includes(k)) v.forEach((x, i) => put('ev', at + '/' + x.id, { ...x, _o: i }));
+    else if (k !== 'id') put('ev', at, v);
+  }));
+  return out;
+}
+function unflat(f) {
+  const d = { v: 3, fac: '', people: [], cars: [], events: [], set: SET0() }, ev = {};
+  Object.entries(f).forEach(([key, raw]) => {
+    const i = key.indexOf('|'), st = key.slice(0, i), k = key.slice(i + 1), v = JSON.parse(raw);
+    if (st === 'people' || st === 'cars') d[st].push(v); else if (st === 'set') d.set[k] = { ...d.set[k], ...v };
+    else if (st === 'ev') {
+      const a = k.indexOf('/'), id = k.slice(0, a), rest = k.slice(a + 1), b = rest.indexOf('/'), name = b < 0 ? rest : rest.slice(0, b), sub = b < 0 ? '' : rest.slice(b + 1);
+      const e = ev[id] = ev[id] || blank('', { id, fac: '', roles: [], items: [], title: '' });
+      if (b < 0) e[name] = v; else if (name === 'roll') { const c = sub.indexOf('~'); e.roll[sub.slice(0, c)][sub.slice(c + 1)] = v; } else if (F_ARR.includes(name)) e[name].push(v); else if (F_MAP.includes(name)) e[name][sub] = v;
+    }
+  });
+  Object.values(ev).forEach(e => { if (!e.fac) return; F_ARR.forEach(k => { e[k].sort((a, b) => (a._o || 0) - (b._o || 0)); e[k].forEach(x => delete x._o); }); d.events.push(e); });
+  return d;
+}
+function srvTrack() {
+  if (!srv.loaded) return; const cur = flat(); let n = 0;
+  const q = (key, o) => { const i = key.indexOf('|'); srv.queue.set(key, { st: key.slice(0, i), p: key.slice(i + 1), ...o }); n++; };
+  Object.keys(cur).forEach(k => { if (cur[k] !== srv.snap[k]) q(k, { v: cur[k] }); }); Object.keys(srv.snap).forEach(k => { if (!(k in cur)) q(k, { d: 1 }); });
+  srv.snap = cur; if (n) { clearTimeout(srv.timer); srv.timer = setTimeout(srvSaveNow, 1500); srv.state = srv.state === 'ng' ? 'ng' : 'wait'; srvChip(); }
+}
+const srvReason = r => ({ no_token: 'ログインが切れました。画面の案内に沿ってログインし直してください', bad_token: 'ログインを確かめられませんでした。ログインし直してください', not_listed: '職員名簿に見つかりませんでした', inactive: '名簿で「在籍」になっていません', not_allowed: '名簿の所属が、このアプリの事業所にあてはまりません。管理者に聞いてください', busy: 'ほかの人が保存中でした。少しして自動でやり直します', server_error: '受付係でエラーが起きました', no_date: '行く日が入っていません' }[r] || `うまくいきませんでした（${r || '不明'}）`);
+async function srvCall(action, extra) {
+  const g = window.SoukeikaiGate, credential = g && g.credential ? g.credential() : null, body = { action, credential, ...extra };
+  if (TEST) return window.__srvMock(JSON.parse(JSON.stringify(body)));
+  if (!credential) throw new Error(srvReason('no_token'));
+  const res = await fetch(SRV_URL, { method: 'POST', body: JSON.stringify(body) }), r = await res.json(); if (!r.ok) throw new Error(srvReason(r.reason)); return r;
+}
+function srvTake(snap) {   // 届いた中身で組み立て直す。いま見ている場所はそのまま
+  const fac = db && db.fac, ideas = db && db.ideas, guideOff = db && db.guideOff; db = unflat(snap); db.ideas = ideas || []; db.guideOff = guideOff; LC = {};
+  db.fac = MY().includes(fac) ? fac : MY().includes(localStorage.getItem('rec-fac')) ? localStorage.getItem('rec-fac') : srv.user.home && MY().includes(srv.user.home) ? srv.user.home : MY()[0];
+  srv.snap = flat();
+}
+function srvApplyLoad(r) {
+  srv.user = r.user; srv.rev = r.rev; srv.staff = r.staff || {}; srv.others = r.others || []; const snap = {};
+  Object.entries(r.flat || {}).forEach(([st, o]) => Object.entries(o).forEach(([k, v]) => snap[st + '|' + k] = v)); srvTake(snap); srv.loaded = true;
+  db.ideas = (r.ideas || []).map(x => Object.assign(blank(x.fac, {}), x, { done: true, idea: true }));
+}
+async function srvStart() {
+  const say = (t, ng) => $('#app').innerHTML = `<main class="page"><div class="box pad" role="status" style="margin-top:60px;text-align:center">${ng ? '<b>読みこめませんでした</b><br>' : ''}${esc(t)}${ng ? '<br><br><button type="button" class="btn line" onclick="location.reload()">もう一度読みこむ</button>' : ''}</div></main>`;
+  say('名簿の確認と、データの読みこみをしています…');
+  try { const g = window.SoukeikaiGate; if (g) await g.ready; srvApplyLoad(await srvCall('load')); } catch (e) { say(e.message || String(e), true); return; }
+  db.guideOff = localStorage.getItem('rec-guide') === 'off'; render(); setInterval(srvPoll, 30000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? srvPoll() : srv.queue.size && srvSaveNow());
+  addEventListener('beforeunload', e => { if (srv.queue.size || srv.busy) { srvSaveNow(); e.preventDefault(); e.returnValue = ''; } });
+}
+async function srvSaveNow() {
+  clearTimeout(srv.timer); srv.timer = null; if (srv.busy || !srv.queue.size) return;
+  const batch = new Map(srv.queue), known = srv.rev; srv.queue.clear(); srv.busy = true; srv.state = 'saving'; srvChip();
+  try {
+    const r = await srvCall('save', { changes: [...batch.values()], since: known });
+    if (r.skipped) srv.delta = { full: true }; else if (r.prevRev !== known) srv.delta = r; else srv.rev = r.rev; srv.state = 'ok'; srv.err = '';
+  } catch (e) { batch.forEach((v, k) => { if (!srv.queue.has(k)) srv.queue.set(k, v); }); srv.state = 'ng'; srv.err = e.message || String(e); srv.timer = setTimeout(srvSaveNow, 20000); }
+  srv.busy = false; if (srv.state === 'ok' && srv.queue.size) srv.timer = setTimeout(srvSaveNow, 300); srvChip(); if (srv.delta) srvDelta();
+}
+async function srvFlush() { for (let i = 0; i < 40 && (srv.queue.size || srv.busy); i++) { if (!srv.busy) await srvSaveNow(); else await new Promise(f => setTimeout(f, 250)); if (srv.state === 'ng') break; } if (srv.queue.size || srv.busy) throw new Error(srv.err || '保存が終わっていません'); }
+async function srvPoll() {
+  if (!srv.loaded || srv.busy || document.visibilityState === 'hidden') return;
+  try { const r = await srvCall('sync', { since: srv.rev }); srv.others = r.others || []; srvChip(); if (r.rev !== srv.rev && !srv.busy) { srv.delta = r; srvDelta(); } } catch (_) { /* 電波が悪いだけのときは、次の回に聞く */ }
+}
+// ほかの人が直した粒だけを入れる。入力中・送る前の入力があるときは待つ
+async function srvDelta() {
+  const r = srv.delta, a = document.activeElement; if (!r) return;
+  if (srv.busy || srv.queue.size || ptr || $('#over').innerHTML || (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox')) { clearTimeout(srv.wait); srv.wait = setTimeout(srvDelta, 2500); return; }
+  srv.delta = null;
+  if (r.full) { try { const x = await srvCall('load'); if (srv.queue.size || srv.busy) { srv.delta = r; srvDelta(); return; } srvApplyLoad(x); render(); } catch (_) { srv.delta = r; srv.wait = setTimeout(srvDelta, 20000); } return; }
+  srv.rev = Math.max(srv.rev, r.rev); const ch = (r.changes || []).filter(c => srv.snap[c.st + '|' + c.p] !== (c.d ? undefined : c.v)); if (!ch.length) return;
+  const snap = { ...srv.snap }; ch.forEach(c => { if (c.d) delete snap[c.st + '|' + c.p]; else snap[c.st + '|' + c.p] = c.v; }); srvTake(snap); const y = scrollY; render(); scrollTo(0, y); toast('ほかの人の変更が入りました');
+}
+const chipIn = () => { const st = { ok: '✓ 保存ずみ', wait: '… 保存待ち', saving: '… 保存中', ng: '! 保存できません' }[srv.state]; return `${esc(srv.user ? srv.user.name : '')}　<b class="${srv.state === 'ng' ? 'minus' : ''}">${st}</b>${srv.others.length ? `　ほかに${srv.others.length}人` : ''} <button type="button" class="text" data-a="logout">ログアウト</button>`; };
+function srvChip() { const e = $('#chip'); if (e) { e.innerHTML = chipIn(); e.title = srv.state === 'ng' ? srv.err + '（入力は画面に残っています。自動でやり直します）' : ''; } }
+// 書類を、事業所のレクのフォルダ › 年度 › レクごと に入れる
+const DOCN = { plan: '計画書', report: '実施報告書', account: '会計報告' };
+async function putDoc(ev, kind) {
+  if (!SERVER) return; ui.docBusy = ev.id + kind; render();
+  try { const html = paperBody(kind, ev); await srvFlush(); const r = await srvCall('doc', { id: ev.id, kind, html }), e = db.events.find(x => x.id === ev.id); if (e) e.docs = { ...e.docs, [kind]: { at: today(), url: r.url } }; toast(`${DOCN[kind]}を、事業所のフォルダに入れました`); }
+  catch (e) { toast(`${DOCN[kind]}をフォルダに入れられませんでした。もう一度「フォルダに入れる」を押してください`); }
+  ui.docBusy = ''; refresh();
+}
+const docLine = (ev, kind) => { if (!SERVER) return ''; const d = (ev.docs || {})[kind], b = ui.docBusy === ev.id + kind; return `<p class="sub" style="margin-top:8px">${b ? `${DOCN[kind]}をフォルダに入れています…` : `${d ? `${DOCN[kind]}：${jp(d.at)}に事業所のフォルダへ入れました。<a href="${esc(d.url)}" target="_blank" rel="noopener">ひらく</a>　` : ''}<button type="button" class="text" data-a="putdoc" data-k="${kind}" ${ev.date ? '' : 'disabled'}>${d ? '今の内容で入れ直す' : `${DOCN[kind]}をフォルダに入れる`}</button>`}</p>`; };
+
+/* ───────── 計算 ───────── */
+const person = id => db.people.find(p => p.id === id) || { name: '（名簿にいない人）', kind: 'm' };
+const listOf = (fac, kind) => db.people.filter(p => p.fac === fac && p.kind === kind && p.on);
+const isGo = (ev, id) => (ev.part[id] === 'go' || ev.staff[id] === 'go') && !ev.absent[id];
+// 名簿から外した人も、過去のレクには残す
+const goM = ev => db.people.filter(p => p.kind === 'm' && ev.part[p.id] === 'go' && !ev.absent[p.id]);
+const goS = ev => db.people.filter(p => p.kind === 's' && ev.staff[p.id] === 'go' && !ev.absent[p.id]);
+const names = a => a.map(p => p.name).join('、');
+
+/* 積立帳：4月分〜3月分を1年度とし、3月末で精算して0から始める。お金は前の月に集める（4月分は3月）。
+   メンバーは「何月分から」で決めた月から毎月たまり、レク費に使った分だけへる。日にちの早いレクから順に引いていく。
+   職員は年間の補助から、使った人だけがへる。 */
+const PAY = { m: [['auto', 'レク費から'], ['self', '自費'], ['house', '法人・事業所から']], s: [['auto', '補助から'], ['self', '自費'], ['house', '法人・事業所から']] };
+const payOf = (ev, p) => ev.pay[p.id] || (p.trial ? 'self' : 'auto');
+const evYm = ev => ev.date ? ev.date.slice(0, 7) : ev.ym, evFy = ev => fyOf((evYm(ev) || today().slice(0, 7)) + '-01');
+const counted = (p, ym) => !p.trial && (!p.from || p.from <= ym) && (!p.to || p.to >= ym);
+const savedTo = (p, fy, ym) => num(p.carry && p.carry[fy]) + fyMonths(fy).filter(m => m <= ym && counted(p, m)).length * num(db.set[p.fac].month);
+function ledger(fac, fy) {
+  const key = fac + fy; if (LC[key]) return LC[key];
+  const used = {}, res = {}, set = db.set[fac], evs = db.events.filter(e => e.fac === fac && !e.off && evFy(e) === fy).sort((a, b) => (a.date || a.ym + '-99').localeCompare(b.date || b.ym + '-99') || a.id.localeCompare(b.id));
+  evs.forEach(e => { const k = calcWith(e, p => (p.kind === 's' ? num(set.staff) : savedTo(p, fy, evYm(e))) - (used[p.id] || 0)); k.rows.forEach(r => used[r.p.id] = (used[r.p.id] || 0) + r.rec); res[e.id] = k; });
+  return LC[key] = { evs, res };
+}
+const calc = ev => ledger(ev.fac, evFy(ev)).res[ev.id] || calcWith(ev, () => Infinity);
+function calcWith(ev, avail) {
+  const M = goM(ev), S = goS(ev), rows = [], rest = [], set = db.set[ev.fac];
+  const hit = (c, p) => c.who === 'all' || c.who === p.kind, cnt = c => (c.who !== 's' ? M.length : 0) + (c.who !== 'm' ? S.length : 0);
+  const price = (c, p) => { if (!hit(c, p)) return null; if (c.kind === 'same') return num(c.amount); if (c.kind === 'free') return num(c.amts[p.id]); if (c.kind === 'split') return cnt(c) ? Math.floor(num(c.amount) / cnt(c)) : 0; const o = c.opts.find(o => o.id === c.picks[p.id]); return o ? num(o.p) : 0; };
+  let all = 0;
+  [...M, ...S].forEach(p => {
+    const r = { p, by: {}, rec: 0, own: 0, meal: 0, house: 0, total: 0, why: '' }, s = p.kind === 's', track = num(s ? set.staff : set.month) > 0; let use = 0;
+    ev.costs.forEach(c => { const v = price(c, p); r.by[c.id] = v; if (v == null) return; r.total += v; if (c.from === 'rec') use += v; else r[c.from === 'self' ? 'own' : c.from] += v; });
+    const a = avail(p), pay = payOf(ev, p), max = s ? num(ev.aid) : num(ev.cap) || Infinity, can = track && (s || set.short !== 'ahead' || !counted(p, evYm(ev))) ? Math.max(0, a) : Infinity;
+    let lim = pay === 'auto' ? Math.min(max, can) : 0; if (ev.acct && ev.lock && ev.lock[p.id] != null) lim = ev.lock[p.id];   // 会計を終えたレクの金額は、あとから動かさない
+    if (pay === 'house') r.house += use; else { r.rec = Math.min(use, lim); r.own += use - r.rec; if (use > r.rec) r.why = p.trial ? '体験' : pay === 'self' ? '自費' : can < max ? (s ? '補助の残りをこえた' : '積立がたりない') : '上限をこえた'; }
+    r.pay = pay; r.before = track && !p.trial && Number.isFinite(a) ? a : null; r.after = r.before == null ? null : a - r.rec; all += r.total; rows.push(r);
+  });
+  ev.costs.forEach(c => { if (c.kind === 'split') { const left = cnt(c) ? num(c.amount) - Math.floor(num(c.amount) / cnt(c)) * cnt(c) : num(c.amount); if (left) rest.push({ c, left }); all += left; } });
+  const sum = (k, kind) => rows.filter(r => !kind || r.p.kind === kind).reduce((a, r) => a + r[k], 0), payers = rows.filter(r => r.p.kind === 'm' && r.pay === 'auto'), recM = sum('rec', 'm'), paid = ev.receipts.reduce((a, r) => a + num(r.amount), 0);
+  return { rows, rest, all, left: rest.reduce((a, x) => a + x.left, 0), recM, recS: sum('rec', 's'), own: sum('own'), ownM: sum('own', 'm'), ownS: sum('own', 's'), meal: sum('meal'), house: sum('house'), per: payers.length ? Math.round(recM / payers.length) : 0, payers: payers.length, paid, gap: paid - all, M, S };
+}
+/* 反省のめぐり：前回・前々回の「次に生かすこと」と、前回「次もつづける」にしたものを集める */
+const lines = t => String(t || '').split('\n').map(x => x.replace(/^[・\-\s]+/, '').trim()).filter(Boolean);
+const prevs = ev => db.events.filter(e => e.fac === ev.fac && e.id !== ev.id && e.done && !e.off && e.date < (ev.date || (ev.ym ? ev.ym + '-99' : '9'))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
+function learned(ev) {
+  const pr = prevs(ev), out = [], last = pr[0] ? pr[0].loop : {}, has = k => out.some(x => x.k === k);
+  pr.forEach((e, i) => lines(e.nextTime).forEach(tx => { const k = e.id + '|' + tx; if (i && last[k] && (last[k].st === 'skip' || last[k].ok === 'yes')) return; if (!has(k)) out.push({ k, tx, lab: i ? '前々回' : '前回', t: e.title }); }));
+  Object.entries(last).forEach(([k, x]) => { if (x.st === 'do' && x.ok === 'no' && !has(k)) out.push({ k, tx: x.tx, lab: 'つづき', t: '' }); });
+  return out;
+}
+const STN = { plan: '計画中', prep: '準備中', day: '今日', report: '報告がまだ', acct: '会計がまだ', done: '報告ずみ', off: '行わなかった' };
+// 日にちが入らないまま月が終わったレクも「報告がまだ」に入れる（予定のまま忘れられるのを防ぐ）
+const gone = ev => ev.date ? diff(ev.date) < 0 : !!ev.ym && ev.ym < today().slice(0, 7);
+const lateDays = ev => ev.date ? -diff(ev.date) : null;
+const lates = fac => db.events.filter(e => status(e) === 'report' && (!fac || e.fac === fac)).sort((a, b) => (a.date || a.ym).localeCompare(b.date || b.ym));
+function status(ev) { if (ev.off) return 'off'; if (ev.done) return ev.costs.length && !ev.acct ? 'acct' : 'done'; if (gone(ev)) return 'report'; if (ev.date && diff(ev.date) === 0) return 'day'; return ev.fixed ? 'prep' : 'plan'; }
+function unpicked(ev) { const n = []; ev.costs.filter(c => c.kind === 'each').forEach(c => { const l = [...(c.who !== 's' ? goM(ev) : []), ...(c.who !== 'm' ? goS(ev) : [])].filter(p => c.picks[p.id] !== 'none' && !c.opts.some(o => o.id === c.picks[p.id])); if (l.length) n.push(`「${c.name || '名前のない費用'}」をまだ選んでいない人が${l.length}人`); }); ev.costs.filter(c => c.kind === 'free').forEach(c => { const l = [...(c.who !== 's' ? goM(ev) : []), ...(c.who !== 'm' ? goS(ev) : [])].filter(p => c.amts[p.id] == null || c.amts[p.id] === ''); if (l.length) n.push(`「${c.name || '名前のない費用'}」の金額がまだの人が${l.length}人`); }); return n; }
+function unseated(ev, leg) { const on = new Set(ev.cars.flatMap(c => [c.driver, ...c[leg]])); return [...goM(ev), ...goS(ev)].filter(p => !on.has(p.id)); }
+function missing(ev) {
+  const a = [], unk = listOf(ev.fac, 'm').filter(p => !p.trial && !ev.part[p.id]).length, und = learned(ev).filter(x => !ev.loop[x.k]).length;
+  if (und) a.push(['plan', `前の反省を、今回どうするか決める（${und}つ）`]);
+  if (!ev.date) a.push(['plan', '日にちを決める']); if (!ev.place) a.push(['plan', '行き先を決める']); if (!ev.purpose) a.push(['plan', '目的を書く']); if (!ev.leads.length) a.push(['plan', '担当を決める']); if (!ev.reporter) a.push(['plan', '報告する人を決める']);
+  if (unk) a.push(['plan', `行くかどうかを聞く（あと${unk}人）`]); if (!ev.schedule.length) a.push(['plan', '1日の流れを書く']); if (!ev.costs.length) a.push(['money', '費用を入れる']);
+  unpicked(ev).forEach(t => a.push(['money', t]));
+  if (ev.cars.length) { const g = unseated(ev, 'go').length, b = unseated(ev, 'back').length; if (g) a.push(['prep', `行きの車が決まっていない人が${g}人`]); if (b) a.push(['prep', `帰りの車が決まっていない人が${b}人`]); }
+  return a;
+}
+const repMiss = ev => [!ev.date && '行った日を入れる', !goM(ev).length && '参加した人を選ぶ', !ev.story.trim() && '当日の様子を書く', !ev.nextTime.trim() && !ev.noLearn && '反省を書く（なければ「とくになし」）'].filter(Boolean);
+const nextUp = ev => steps(ev).filter(x => !x.ok).map(x => [x.tab, x.t, x.due ? (diff(x.due) < 0 ? '期日をすぎています' : jp(x.due) + 'まで') : '', x.sel]);
+
+/* ───────── 新しい案 ─────────
+   過去の実績とは別の、一般的な案。[名前, 合う月, 中/外, 1人の予算のめやす, 目的, 流れ, 持ちもの, はじめての人へ] */
+const S4 = { 春: [3, 4, 5], 夏: [6, 7, 8], 秋: [9, 10, 11], 冬: [12, 1, 2], いつでも: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
+const FRESH = [
+  ['春さがし散歩と写真くらべ', '春', '外', 0, '季節の変化を見つけて話す', ['出発', '写真をとりながら散歩', 'お茶を飲みながら写真くらべ'], ['カメラ', '帽子'], '短い道と長い道の2つを用意すると、体調に合わせて選べます。'],
+  ['お花見おにぎりづくり', '春', '中', 500, '自分の分を自分でつくって味わう', ['手洗い・準備', 'おにぎりづくり', '外か窓ぎわで食べる'], ['使い捨て手袋', 'ラップ'], '食べられない具がないか、先に聞いておきます。'],
+  ['寄せ植えづくり', '春', '中', 800, '育てる楽しみを持ち帰る', ['花をえらぶ', '植える', '名札をつけて置き場所を決める'], ['軍手', '新聞紙'], '水やりの当番まで決めておくと、あとも楽しめます。'],
+  ['ひんやりデザートの日', '夏', '中', 400, '暑い日を涼しく楽しむ', ['トッピングをえらぶ', '自分の一皿をつくる', '食べくらべ'], ['器', 'スプーン'], 'アレルギーと飲みこみやすさを先に確かめます。'],
+  ['室内夏まつり', '夏', '中', 700, 'お店役とお客役の両方を楽しむ', ['お店の準備', '前半と後半で役を交代', '盆おどりか音楽'], ['景品', '小さなチケット'], 'メンバーにお店の名前を考えてもらうと盛り上がります。'],
+  ['風鈴・うちわの絵つけ', '夏', '中', 600, '自分だけのものをつくる', ['見本を見る', '絵をつける', 'かざってお披露目'], ['絵の具', '新聞紙'], '型紙があると、絵が苦手な人も始めやすいです。'],
+  ['朝の水族館・博物館', '夏', '外', 1500, '涼しい場所で新しいものに出会う', ['出発', '小さな組で見学', 'おすすめを1つずつ話す'], ['飲みもの', '連絡先カード'], '団体や障害者手帳の割引があるか、予約のときに聞きます。'],
+  ['秋のくだもの食べくらべ', '秋', '中', 500, '旬の味をくらべて話す', ['名前をかくして食べる', '好きな順に投票', '答え合わせ'], ['紙皿', '投票の紙'], 'のどにつまりにくい大きさに切ります。'],
+  ['焼きいもと外のお茶会', '秋', '外', 400, '火と香りで秋を感じる', ['準備', '焼けるまで散歩やゲーム', '焼きいもとお茶'], ['軍手', '消火用の水'], '火を使ってよい場所か、先に確かめます。'],
+  ['落ち葉と木の実の工作', '秋', '外', 100, '集めたものを作品にする', ['拾いに行く', '台紙にならべる', '作品展'], ['袋', '接着剤'], '完成した作品は、事業所の入口にかざれます。'],
+  ['ことしの一文字', '冬', '中', 100, '1年をふり返って言葉にする', ['1年の写真を見る', '一文字を書く', '話したい人だけ発表'], ['筆ペン', '色紙'], '発表しない選び方もできるようにします。'],
+  ['みんなの鍋', '冬', '中', 700, '同じ鍋をかこんで温まる', ['具材を切る', '煮えるまでクイズ', '食べる'], ['取り分けの箸', '鍋つかみ'], '味を2つにすると、えらぶ楽しみができます。'],
+  ['お正月遊びの交流戦', '冬', '中', 200, '懐かしい遊びで交流する', ['組み分け', 'かるた・福笑い・すごろく', '表彰'], ['遊びの道具', '小さな賞品'], '勝ち負けのない遊びも1つ入れます。'],
+  ['イルミネーションと温かい飲みもの', '冬', '外', 500, 'いつもと違う時間の外出を楽しむ', ['早めの夕食', '出発', '光を見て歩く', '温かい飲みもの'], ['防寒具', '懐中電灯'], '夜の薬の時間と、職員の勤務を先に確かめます。'],
+  ['推しを語る会', 'いつでも', '中', 200, '好きなものを通して知り合う', ['好きなものを1つ用意', '1人3分で紹介', 'お茶とおしゃべり'], ['画面か音が出るもの'], '話すのが苦手な人は、写真を見せるだけでもいい会に。'],
+  ['ミニ映画館', 'いつでも', '中', 300, 'ゆっくり同じ時間をすごす', ['作品を投票で決める', '上映と飲みもの', '感想タイム'], ['飲みもの', 'ひざかけ'], '事業所で上映してよい作品か、権利を先に確かめます。'],
+  ['500円の買いもの大作戦', 'いつでも', '外', 500, '自分で選んで買う力を楽しむ', ['作戦会議', '店で買いもの', '買ったものを見せ合う'], ['小さなさいふ', '連絡先カード'], 'テーマ（赤いもの、など）を決めると会話が生まれます。'],
+  ['ボッチャ・輪投げ大会', 'いつでも', '中', 0, '体力に関係なく一緒に体を動かす', ['準備体操', '練習', '組ごとの試合'], ['ボールか輪', '得点表'], '座ったままでも参加できる形にします。'],
+  ['ほかの事業所におじゃまする日', 'いつでも', '外', 300, '顔見知りをふやす', ['出発', '見学', '一緒にお茶かゲーム'], ['名札', '手みやげ'], '相手の事業所に、都合のいい時間を先に聞きます。'],
+  ['まちの仕事見学', 'いつでも', '外', 500, '地域の人の仕事にふれる', ['出発', '見学', '質問の時間', '昼食'], ['質問メモ', '飲みもの'], '前の日までに質問を1人1つ考えておくと楽しいです。'],
+];
+
+/* ───────── ガイド「つぎはこれ」 ─────────
+   いま何をすればいいかを、上から順に1つずつ出す。sel＝その場所までつれていく目印 */
+const HOW = [['役割', '車・薬・お金・写真など。ひとりで決めず、みんなに手を挙げてもらうと楽になります。'], ['予約', '伝えること：日にち・時間・人数・車いすの人数・食べられないもの・駐車場・支払い方法・キャンセルの期限。'], ['行くかどうか', '内容と費用を伝えて、本人に聞きます。「行かない」「まだ決められない」も大切な答えです。'], ['車を借りる', '伝えること：日にち・借りる時間・返す時間・だれが運転するか。'], ['人数をお店', 'まだ決まっていない人がいたら、いつまでなら変えられるかも聞いておきます。'], ['薬とお金', '車ごとに袋を分け、2人で確かめます。'], ['救急箱', '救急箱の中身と、車のガソリンの残りを見ます。'], ['会計', 'レシートを集めて、「報告」の会計に入れます。']];
+function steps(ev) {
+  const a = [], st = status(ev), add = (t, ok, tab, sel, how, ex = '', due = '') => a.push({ t, ok: !!ok, tab, sel, how, ex, due }), pv = prevs(ev), last = pv[0], k = calc(ev), M = goM(ev), S = goS(ev);
+  const use = (a, t, x) => `<button type="button" class="chip" data-a="${a}" ${x}>${t}</button>`;
+  if (['report', 'acct', 'done'].includes(st)) {
+    add('行った日と、来た人を確かめる', ev.date && M.length, 'report', '#s-who', '計画から自動で入っています。来なかった人だけ直します。');
+    add('当日の様子を書く', ev.story.trim(), 'report', '[data-b="story"]', '「どこで・何をして・どんな表情だったか」の3つで十分です。', ev.schedule.length ? use('draft', '1日の流れから下書きを入れる', '') : '');
+    const dos = Object.values(ev.loop).filter(x => x.st === 'do'); if (dos.length) add('前の反省を生かせたか、えらぶ', dos.every(x => x.ok), 'report', '#s-ok', '「次もつづける」をえらぶと、次の計画にまた出ます。');
+    add('反省・次に生かすことを書く', ev.nextTime.trim() || ev.noLearn, 'report', '[data-b="nextTime"]', '次の担当の人への置き手紙です。小さなことほど助かります。なければ「とくになし」を押します。');
+    add('報告を出す', ev.done, 'report', '#s-out', '出すと、実施報告書になります。会計はあとでも大丈夫です。');
+    if (ev.costs.length) add('レシートを入れて、会計を終える', ev.acct, 'report', '#s-acct', 'レシートの合計が、計算と合っているかを自動で見ます。');
+    return a;
+  }
+  if (st === 'day') {
+    const all = [...M, ...S], on = l => all.length && all.every(p => ev.roll[l][p.id]);
+    add('行きの人数を確かめる', on('go'), 'day', '#s-roll', '名前を1人ずつ押します。来られなくなった人は、下の「きょう来られなくなった人」でえらびます。');
+    add('聞いた言葉を1つ残す', ev.voices.length, 'day', '#vtx', '「楽しかった」だけでも大丈夫。そのまま報告書に入ります。');
+    add('帰りの人数を確かめる', on('back'), 'day', '#s-roll', '「帰り」に切りかえて、全員が乗ったかを確かめます。');
+    add('そのまま報告を書く', ev.done, 'report', '[data-b="story"]', '覚えているうちに書くのが、いちばん早く終わります。'); return a;
+  }
+  add('何をするか決める', ev.place && !ev.tmp, 'plan', '[data-b="place"]', 'まずは名前と行き先だけ。迷ったら、アイデアから選べます。', use('ideas', 'アイデアを見る', `data-for="${ev.id}" data-ym="${evYm(ev)}"`));
+  add('日にちを決める', ev.date, 'plan', '[data-b="date"]', '通院やほかの行事と重ならない日を、候補2つで職員に聞くと決まりやすいです。', last ? `<span class="sub">前回は${jp(last.date)}</span>` : '');
+  const L = learned(ev); if (L.length) add('前の反省を、今回どうするか決める', L.every(x => ev.loop[x.k]), 'plan', '#s-loop', '「今回やる」を押すと、準備のやることにも入ります。');
+  const pur = [...new Set(allEv().filter(e => e.id !== ev.id && e.purpose).map(e => e.purpose))].slice(0, 3);
+  add('目的を書く', ev.purpose.trim(), 'plan', '[data-b="purpose"]', '「だれに、どんな時間をすごしてほしいか」を1行で。前の例を押して、直して使えます。', pur.map(t => use('usepur', esc(t), `data-t="${esc(t)}"`)).join(''));
+  add('担当と、報告する人を決める', ev.leads.length && ev.reporter, 'plan', '#s-lead', '報告する人は1人だけ決めます。「だれかが書くはず」をなくすためです。');
+  add('いっしょに行く職員をえらぶ', S.length > 0, 'plan', '#s-staff', '見守りに必要な人数は、参加する人によって変わります。迷ったら施設長に相談してください。', last ? `<span class="sub">前回はメンバー${goM(last).length}人に職員${goS(last).length}人</span>` : '');
+  const sc = (last && last.schedule.length ? last : allEv().filter(e => e.id !== ev.id && e.done && e.schedule.length).sort((a, b) => b.date.localeCompare(a.date))[0]);
+  add('1日の流れを書く', ev.schedule.length, 'plan', '#s-sch', '出発・すること・昼食・帰りの4つだけでも形になります。休けいも入れておくと安心です。', sc ? use('usesch', `「${esc(sc.title)}」の流れを入れて直す`, `data-id="${sc.id}"`) : '');
+  const base = listOf(ev.fac, 'm').filter(p => !p.trial), fy = evFy(ev), has = num(db.set[ev.fac].month) && base.length ? base.map(p => { const r = k.rows.find(r => r.p.id === p.id); if (r) return r.before; const ld = ledger(ev.fac, fy), cut = ev.date || ev.ym + '-99'; return savedTo(p, fy, evYm(ev)) - ld.evs.filter(e => e.id !== ev.id && (e.date || e.ym + '-99') < cut).reduce((a, e) => a + ((ld.res[e.id].rows.find(r => r.p.id === p.id) || {}).rec || 0), 0); }) : [];
+  add('費用を入れる', ev.costs.length, 'money', '#s-cost', '入場料・昼食・おやつなど。まだ分からなければ、だいたいの金額で大丈夫です。', `<span class="sub">${[last && calc(last).per && `前回は1人 約${yen(calc(last).per)}`, has.length && `いま使える積立は、1人 ${yen(Math.max(0, Math.min(...has)))}〜${yen(Math.max(0, ...has))}`].filter(Boolean).join('　')}</span>`);
+  const unk = base.filter(p => !ev.part[p.id]).length; add(`メンバーに、行くかどうかを聞く${unk ? `（あと${unk}人）` : ''}`, !unk && M.length, 'plan', '#s-mem', '日にち・行き先・費用を伝えて、本人に聞きます。しおりを見せながらだと伝わりやすいです。', use('paper', 'しおりを見る', 'data-k="shiori"'));
+  if (ev.costs.some(c => ['each', 'free'].includes(c.kind))) add('ひとりずつの注文・金額を入れる', !unpicked(ev).length, 'money', '#s-each', 'えらんだものに合わせて、合計と自己負担が自動で出ます。');
+  add('計画を決めて、準備に進む', ev.fixed, 'plan', '#s-fix', '計画書を印刷して、施設長に見てもらいます。', use('paper', '計画書を見る', 'data-k="plan"'));
+  [...ev.tasks].filter(t => t.what && !t.what.includes('行くかどうか') && !(ev.date && t.due > ev.date)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).forEach(t => add(t.what, t.ok, 'prep', '#s-task', (HOW.find(h => t.what.includes(h[0])) || [0, 'できたら、四角を押してチェックを入れます。'])[1], '', t.due));
+  add('車を決める', ev.noCar || (ev.cars.length && M.length && !unseated(ev, 'go').length && !unseated(ev, 'back').length), 'prep', '#s-car', '使う車をえらび、運転する人と乗る人を決めます。帰りは「行きと同じにする」で1回で入ります。', ev.cars.length ? '' : use('nocar', '車は使わない', ''));
+  if (ev.roles.some(r => r.what)) add('役割の担当を決める', ev.roles.filter(r => r.what).every(r => r.who), 'prep', '#s-role', 'いらない役割は×で消して大丈夫です。');
+  if (ev.items.some(r => r.what)) add('持ちものをそろえる', ev.items.filter(r => r.what).every(r => r.ok), 'prep', '#s-item', '前の日のうちに、1か所に集めておくと朝が楽です。');
+  return a;
+}
+function vGuide(ev) {
+  const a = steps(ev), i = a.findIndex(x => !x.ok), n = a.filter(x => x.ok).length, x = a[i]; if (!a.length || ev.off) return '';
+  if (db.guideOff) return `<button type="button" class="text" data-a="guide">「つぎはこれ」のガイドを出す${x ? `（いま：${esc(x.t)}）` : ''}</button>`;
+  const late = x && x.due && diff(x.due) < 0, j = Math.max(0, ui.tab === (x || {}).tab ? 1 : 0);
+  return `<section class="guide" aria-label="つぎにすること"><div class="gh"><span>${x ? 'つぎはこれ' : 'ここまで、ぜんぶできています'}</span><span class="num">${n}／${a.length}</span></div><div class="prog"><i style="width:${n / a.length * 100}%"></i></div>
+    ${x ? `<h2>${esc(x.t)}${x.due ? `<small>${late ? '期日をすぎています' : jp(x.due) + 'まで'}</small>` : ''}</h2><p>${x.how}</p>${x.ex ? `<div class="chips ex">${x.ex}</div>` : ''}` : `<p>${status(ev) === 'prep' ? '当日になると、人数の確認から順に案内します。' : '次のレクも、ここから案内します。'}</p>`}
+    <div class="bar">${x ? btn('gostep', j ? 'その場所へ' : 'やってみる', 'main s', `data-t="${x.tab}" data-sel="${esc(x.sel)}"`) : ''}<button type="button" class="text" data-a="allsteps">${ui.steps ? '手順をたたむ' : '全部の手順を見る'}</button><button type="button" class="text" style="margin-left:auto;color:var(--muted)" data-a="guide">ガイドをしまう</button></div>
+    ${ui.steps ? `<ol>${a.map((s, q) => `<li class="${s.ok ? 'ok' : q === i ? 'cur' : ''}"><button type="button" data-a="gostep" data-t="${s.tab}" data-sel="${esc(s.sel)}"><span>${s.ok ? '✓' : q + 1}</span>${esc(s.t)}</button></li>`).join('')}</ol>` : ''}</section>`;
+}
+
+/* ───────── 画面 ───────── */
+const ui = { view: 'home', id: '', tab: 'plan', leg: 'go', sel: new Set(), fy: fyOf(today()) };
+const cur = () => db.events.find(e => e.id === ui.id);
+const btn = (a, t, c = 'line s', x = '') => `<button type="button" class="btn ${c}" data-a="${a}" ${x}>${t}</button>`;
+const inp = (path, v, x = '') => `<input data-b="${path}" value="${esc(v)}" ${x}>`;
+const yenIn = (path, v, label) => `<span class="yen"><input data-b="${path}" data-n="1" inputmode="numeric" value="${v === '' ? '' : num(v)}" aria-label="${esc(label)}"></span>`;
+const opt = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const badge = ev => `<span class="st ${status(ev)}">${STN[status(ev)]}</span>`;
+const del = (list, id, label) => `<button type="button" class="x" data-a="rm" data-l="${list}" data-id="${id}" aria-label="${esc(label)}を消す">×</button>`;
+
+function render() {
+  const a = document.activeElement, key = a && a.dataset && a.dataset.b, pos = key && a.type !== 'checkbox' && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+  const sx = [...document.querySelectorAll('.scroll, .tabs')].map(e => e.scrollLeft);
+  const ev = cur(); if (ui.view === 'ev' && !ev) ui.view = 'home';
+  $('#app').innerHTML = `<header class="top"><div class="top-in"><div class="brand">レクリエーション<small>${SERVER ? '試作中' : '練習用・架空の名前'}</small></div>${SERVER ? `<div id="chip" class="sub">${chipIn()}</div>` : ''}
+    <nav>${[['home', 'レク'], ['reps', '報告'], ['fee', 'レク費'], ['set', '名簿・設定']].map(([k, t]) => `<button type="button" data-a="nav" data-k="${k}" aria-current="${ui.view === k || (k === 'home' && ['ev', 'ideas'].includes(ui.view))}">${t}${k === 'reps' && lates().length ? `<span class="n">${lates().length}</span>` : ''}</button>`).join('')}</nav>
+    ${MY().length > 3 ? `<label class="facs"><span class="sub">事業所</span><select data-a="facsel" aria-label="事業所">${opt(MY().map(k => [k, FACS[k] + (lates(k).length ? `（報告がまだ${lates(k).length}件）` : '')]), db.fac)}</select></label>` : `<div class="fac" role="group" aria-label="事業所">${MY().map(k => `<button type="button" data-a="fac" data-k="${k}" aria-pressed="${db.fac === k}">${FACS[k]}${lates(k).length ? `<span class="n" aria-label="報告がまだ${lates(k).length}件">${lates(k).length}</span>` : ''}</button>`).join('')}</div>`}</div></header>
+    <main class="page">${ui.view === 'ev' ? vEvent(ev) : ui.view === 'ideas' ? vIdeas() : ui.view === 'reps' ? vReps() : ui.view === 'fee' ? vFee() : ui.view === 'set' ? vSet() : vHome()}</main>`;
+  document.querySelectorAll('.scroll, .tabs').forEach((e, i) => e.scrollLeft = sx[i] || 0);
+  if (key) { const n = document.querySelector(`[data-b="${CSS.escape(key)}"]`); if (n) { n.focus({ preventScroll: true }); if (pos) try { n.setSelectionRange(...pos); } catch (_) {} } }
+}
+// 入力を終えた直後のタップを取りこぼさないよう、指・マウスが離れてから描き直す
+let ptr = false, want = false;
+addEventListener('pointerdown', () => ptr = true, true);
+['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { ptr = false; if (want) setTimeout(flush, 0); }, true));
+function flush() { if (want && !ptr) { want = false; render(); } }
+function refresh() { save(); want = true; setTimeout(flush, 0); }
+
+const yearNav = () => `<span class="r"><button type="button" class="text" data-a="fy" data-n="-1" aria-label="前の年度">←</button> <span class="num">令和${ui.fy - 2018}年度</span> <button type="button" class="text" data-a="fy" data-n="1" aria-label="次の年度">→</button></span>`;
+function vHome() {
+  const mine = db.events.filter(e => e.fac === db.fac), open = mine.filter(e => !e.done && !e.off);
+  const late = lates(db.fac), acct = mine.filter(e => status(e) === 'acct');
+  const up = open.filter(e => e.date && diff(e.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const card = ev => { const n = nextUp(ev).slice(0, 4), d = ev.date ? diff(ev.date) : null, r = status(ev) === 'report';
+    return `<section class="next"><div><div class="when">${r ? '報告がまだのレク' : 'つぎのレク'}　${jp(ev.date)}</div><div class="ttl">${esc(ev.title)}</div><div class="left">${r ? (d == null ? '日にちが入らないまま、月が終わりました' : `<b class="num">${-d}</b>日たっています${ev.reporter ? '　報告する人：' + esc(person(ev.reporter).name) : ''}`) : d === 0 ? '<b>今日</b>です' : `あと<b class="num">${d}</b>日`}</div>${btn('open', r ? '報告を書く' : d === 0 ? '当日の画面をひらく' : 'つづきをする', '', `data-id="${ev.id}" data-t="${n[0] ? n[0][0] : r ? 'report' : d === 0 ? 'day' : 'prep'}"`)}</div>
+      <div><h3>${r ? 'あと少しで出せます' : 'つぎにやること'}</h3><ul>${n.map(x => `<li><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join('') || '<li><span>準備はそろっています</span></li>'}</ul></div></section>`; };
+  const ms = fyMonths(ui.fy), nowYm = today().slice(0, 7);
+  return late.map(card).join('') + (up ? card(up) : `<div class="note info" style="margin-top:20px">次のレクの日にちが、まだ入っていません。</div>`) + acct.map(e => `<div class="note warn bar">「${esc(e.title)}」の会計がまだです ${btn('open', '会計をする', 'line s', `data-id="${e.id}" data-t="report"`)}</div>`).join('') + `<h2>1年の流れ${yearNav()}</h2><div class="box year">${ms.map(ym => {
+    const l = mine.filter(e => e.ym === ym).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')), m = `<span class="m num">${Number(ym.slice(5))}<small>月</small></span>`, now = ym === nowYm ? 'now' : '';
+    return l.map(e => `<button type="button" class="${now}" data-a="open" data-id="${e.id}">${m}<span><span class="t">${esc(e.title)}</span><br><span class="d">${[jp(e.date), e.place, e.leads.length ? '担当 ' + names(e.leads.map(person)) : ''].filter(Boolean).map(esc).join('　')}</span></span>${badge(e)}</button>`).join('') || `<div class="${now}">${m}<span class="none">まだありません</span><span><button type="button" class="text" data-a="ideas" data-ym="${ym}">アイデア</button>　<button type="button" class="text" data-a="new" data-ym="${ym}">予定を入れる</button></span></div>`;
+  }).join('')}</div><div class="bar">${btn('new', '新しいレクをつくる', 'main')}${btn('ideas', 'アイデアを見る', 'line')}${btn('quick', '終わったレクの報告だけ書く', 'line')}</div>`;
+}
+
+// 過去のレクから次のヒントを出す。ほかの事業所の分は、参加した人の名前を出さずに内容だけ
+function ideaCard(e, why) {
+  const { n, avg } = e.idea ? e.sum || { n: 0, avg: 0 } : sumOf(e), v = e.voices.filter(v => v.k === 'm').slice(0, 2);
+  return `<article class="car idea"><div class="sub">${esc(why)}　${FACS[e.fac]}・${parse(e.date).getFullYear()}年${parse(e.date).getMonth() + 1}月</div><h3>${esc(e.title)}</h3><div class="sub">${esc(e.place)}${n ? `　${n}人` : ''}${avg ? `　1人 約${yen(avg)}` : ''}</div>${v.map(x => `<p>「${esc(x.tx)}」</p>`).join('')}${e.good ? `<p><b>よかったこと</b><br>${esc(e.good)}</p>` : ''}${e.nextTime ? `<p><b>次に生かすこと</b><br>${lines(e.nextTime).map(esc).join('<br>')}</p>` : ''}${ui.ideaFor ? btn('adopt', 'この計画に取り入れる', 'line s', `data-id="${e.id}"`) : btn('copy', 'これをもとにつくる', 'line s', `data-id="${e.id}"`)}</article>`;
+}
+function freshList(mo) { const f = ui.fw || 'all', b = ui.fb ?? 9999, l = FRESH.map((x, i) => ({ x, i, hot: x[1] !== 'いつでも' })).filter(({ x }) => S4[x[1]].includes(mo) && (f === 'all' || x[2] === f) && x[3] <= b); return l.sort((a, b) => b.hot - a.hot); }
+function vFresh(mo) {
+  const l = freshList(mo), n = l.length ? (ui.fn || 0) % l.length : 0, show = l.length <= 3 ? l : [0, 1, 2].map(i => l[(n + i) % l.length]), chip = (a, v, cur, t) => `<button type="button" class="chip ${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" data-a="${a}" data-v="${v}">${t}</button>`;
+  return `<h2>新しい案<small>まだやったことのないことも</small></h2><div class="chips" style="margin-bottom:12px">${chip('fw', 'all', ui.fw || 'all', '中でも外でも')}${chip('fw', '中', ui.fw, '事業所の中')}${chip('fw', '外', ui.fw, '外へ出る')}${chip('fb', 9999, ui.fb ?? 9999, '予算は問わない')}${chip('fb', 300, ui.fb, '300円まで')}${chip('fb', 800, ui.fb, '800円まで')}</div>
+  ${show.length ? `<div class="cars" style="margin-top:0">${show.map(({ x, i }) => `<article class="car idea"><div class="sub">${x[1] === 'いつでも' ? 'いつでも' : x[1] + 'におすすめ'}・${x[2] === '中' ? '事業所の中' : '外へ出る'}・1人 ${x[3] ? yen(x[3]) + 'くらい' : 'ほぼ0円'}</div><h3>${x[0]}</h3><p>${x[4]}</p><p><b>流れ</b><br>${x[5].join(' → ')}</p><p><b>はじめての人へ</b><br>${x[7]}</p>${btn('fresh', ui.ideaFor ? 'この計画に取り入れる' : 'これでつくる', 'line s', `data-i="${i}"`)}</article>`).join('')}</div>` : '<div class="box empty">この条件の案はありません。条件をゆるめてみてください</div>'}<div class="bar">${l.length > 3 ? btn('more', 'ほかの案を見る') : ''}<span class="sub">金額は計画を立てるためのめやすです。実際の料金は確かめてください。</span></div>`;
+}
+function vIdeas() {
+  const ym = ui.ideaYm, mo = Number(ym.slice(5)), for_ = db.events.find(e => e.id === ui.ideaFor), all = allEv().filter(e => e.done && !e.off && e.date && e.id !== ui.ideaFor).sort((a, b) => b.date.localeCompare(a.date)), seen = new Set(), take = l => l.filter(e => !seen.has(e.id) && seen.add(e.id));
+  const near = e => { const d = Math.abs(Number(e.date.slice(5, 7)) - mo); return Math.min(d, 12 - d) <= 1; };
+  const mine = take(all.filter(e => e.fac === db.fac).slice(0, 2)), last = take(all.filter(e => near(e) && evFy(e) < fyOf(ym + '-01'))), oth = take(all.filter(e => e.fac !== db.fac).slice(0, 6));
+  const sec = (t, l, f) => `<h2>${t}</h2>${l.length ? `<div class="cars">${l.map((e, i) => ideaCard(e, f(e, i))).join('')}</div>` : '<div class="box empty">まだありません</div>'}`;
+  return `<button type="button" class="text back" data-a="${for_ ? 'open' : 'nav'}" ${for_ ? `data-id="${for_.id}" data-t="plan"` : 'data-k="home"'}>← ${for_ ? '計画へもどる' : '一覧へ'}</button><h1>${mo}月のレクのアイデア</h1><p class="sub">${for_ ? `「${esc(for_.title)}」に取り入れると、まだ空いているところだけに入ります。` : '報告がたまるほど、ここが育ちます。'}</p>
+  ${vFresh(mo)}${sec('前の年の同じころ', last, () => '同じころ')}${sec(FACS[db.fac] + 'の前回・前々回', mine, (e, i) => i ? '前々回' : '前回')}${sec('ほかの事業所では', oth, () => 'ほかの事業所')}`;
+}
+
+// 3事業所の報告をまとめて見る。「まだ」は報告を出すまで消えない
+function vReps() {
+  const L = lates(), R = db.events.filter(e => e.done && !e.off).sort((a, b) => b.date.localeCompare(a.date)), yr = db.events.filter(e => !e.off && (gone(e) || e.done) && fyOf(e.date || e.ym + '-01') === fyOf(today()));
+  return `<h2 style="margin-top:24px">報告がまだのレク<small>${L.length}件${MY().length > 1 ? '・' + (MY().length === 7 ? '全部の事業所' : MY().map(k => FACS[k]).join('と')) : ''}</small></h2>${L.length ? `<div class="box year">${L.map(e => `<button type="button" data-a="open" data-id="${e.id}" data-t="report" style="grid-template-columns:1fr auto"><span><span class="t">${esc(e.title)}</span><br><span class="d">${FACS[e.fac]}　${jp(e.date)}　報告する人：${esc(e.reporter ? person(e.reporter).name : 'まだ')}</span></span><span class="st report">${lateDays(e) == null ? '日にちなし' : lateDays(e) + '日たちました'}</span></button>`).join('')}</div>` : '<div class="note ok">報告は、ぜんぶそろっています</div>'}
+  <h2>今年度の報告</h2><div class="box sum num">${MY().map(k => [k, FACS[k]]).map(([k, t]) => { const a = yr.filter(e => e.fac === k); return `<div>${t}<b>${a.filter(e => e.done).length}／${a.length}件</b></div>`; }).join('')}</div>
+  <h2>届いた報告</h2>${R.map(e => `<article class="box pad" style="margin-bottom:12px"><div class="sub">${FACS[e.fac]}　${jp(e.date)}　メンバー${goM(e).length}人・職員${goS(e).length}人${e.guests ? '・' + esc(e.guests) : ''}</div><button type="button" class="text" style="font-size:17px;padding:2px 0" data-a="open" data-id="${e.id}" data-t="report">${esc(e.title)}</button><p style="white-space:pre-wrap">${esc(e.story)}</p>${e.voices.filter(v => v.k === 'm').map(v => `<p class="sub">「${esc(v.tx)}」</p>`).join('')}</article>`).join('') || '<div class="box empty">まだありません</div>'}`;
+}
+
+function vEvent(ev) {
+  const T = [['plan', '計画'], ['prep', '準備'], ['money', 'お金'], ['day', '当日'], ['report', '報告']], miss = ['plan', 'prep', 'day'].includes(status(ev)) ? missing(ev) : [];
+  return `<button type="button" class="text back" data-a="nav" data-k="home">← 一覧へ</button>
+  <div class="head"><div class="g">${badge(ev)}<h1>${esc(ev.title || '名前のないレク')}</h1><div class="sub">${jp(ev.date)}${ev.place ? '　' + esc(ev.place) : ''}　メンバー${goM(ev).length}人・職員${goS(ev).length}人</div></div>
+  ${ui.tab === 'report' && !ev.done ? '' : btn('copy', 'これをもとに次をつくる', 'line s', `data-id="${ev.id}"`)}</div>
+  ${vGuide(ev)}<div class="tabs" role="tablist">${T.map(([k, t]) => { const n = miss.filter(x => x[0] === k).length; return `<button type="button" role="tab" data-a="tab" data-k="${k}" aria-selected="${ui.tab === k}">${t}${n ? `<span class="n" aria-label="まだのこと${n}件">${n}</span>` : ''}</button>`; }).join('')}</div>
+  ${{ plan: tPlan, prep: tPrep, money: tMoney, day: tDay, report: tReport }[ui.tab](ev, miss)}`;
+}
+const missBox = (miss, k) => { if (!db.guideOff) return ''; const l = miss.filter(x => x[0] === k); return l.length ? `<div class="note warn">まだのこと<ul>${l.map(x => `<li>${esc(x[1])}</li>`).join('')}</ul></div>` : ''; };
+const docs = l => `<div class="docs">${l.map(([k, t]) => btn('paper', t, 'line s', `data-k="${k}"`)).join('')}</div>`;
+
+const repSel = (ev, c = '') => `<label class="f ${c}">報告する人<select data-b="reporter">${opt([['', 'ひとり決める'], ...listOf(ev.fac, 's').map(p => [p.id, p.name])], ev.reporter)}</select></label>`;
+function tPlan(ev, miss) {
+  const L = learned(ev), pv = prevs(ev), M = listOf(ev.fac, 'm'), S = listOf(ev.fac, 's'), c = { go: 0, no: 0, u: 0 }; M.forEach(p => c[ev.part[p.id] || 'u']++);
+  const lp = L.length || pv.length ? `<h2 id="s-loop">前のレクから<small>反省を、今回の計画につなげます</small></h2><div class="box pad">${L.map(x => { const st = (ev.loop[x.k] || {}).st; return `<div class="loop"><div class="g"><span class="tag">${x.lab}${x.t ? '「' + esc(x.t) + '」' : ''}</span><br>${esc(x.tx)}</div><div class="chips">${[['do', '今回やる'], ['skip', '今回はしない']].map(([k, t]) => `<button type="button" class="chip ${st === k ? 'on' : ''}" aria-pressed="${st === k}" data-a="loop" data-k="${k}" data-key="${esc(x.k)}">${t}</button>`).join('')}</div></div>`; }).join('') || '<p class="sub">前のレクに、次に生かすことは書かれていません。</p>'}
+    ${pv.map((e, i) => { const v = e.voices.slice(0, 4); return v.length ? `<div class="loop"><div class="g"><span class="tag">${i ? '前々回' : '前回'}の感想</span><br>${v.map(x => `「${esc(x.tx)}」`).join('<br>')}</div></div>` : ''; }).join('')}</div>` : '';
+  return `${missBox(miss, 'plan')}${lp}<div class="bar">${btn('ideas', '前の年・ほかの事業所のアイデアを見る', 'line s', `data-for="${ev.id}" data-ym="${evYm(ev)}"`)}</div>
+  <h2>きほん</h2><div class="box pad grid">
+    <label class="f w4">レクの名前${inp('title', ev.title, 'placeholder="例：お花見と外食"')}</label><label class="f">日にち${inp('date', ev.date, 'type="date"')}</label>
+    <label class="f w6">行き先${inp('place', ev.place)}</label>
+    <label class="f half">集合${inp('meet', ev.meet, 'type="time"')}</label><label class="f half">出発${inp('depart', ev.depart, 'type="time"')}</label><label class="f half">終わり${inp('end', ev.end, 'type="time"')}</label>
+    <label class="f w6">目的<textarea data-b="purpose" placeholder="どんな時間にしたい？">${esc(ev.purpose)}</textarea></label>
+    <label class="f w6">雨のとき${inp('rain', ev.rain, 'placeholder="例：行う／行き先を変える"')}</label>
+    <div class="w6" id="s-lead"><label class="f">担当</label><div class="chips" style="margin-top:6px">${S.map(p => `<button type="button" class="chip ${ev.leads.includes(p.id) ? 'on' : ''}" aria-pressed="${ev.leads.includes(p.id)}" data-a="lead" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>${repSel(ev, 'w6')}</div>
+  <h2 id="s-mem">メンバー<small>行く ${c.go}人・行かない ${c.no}人・まだ ${c.u}人</small><button type="button" class="text r" data-a="allgo">まだの人を「行く」にする</button></h2>
+  <div class="box pad"><div class="chips">${M.map(p => { const v = ev.part[p.id]; return `<button type="button" class="chip ${v === 'go' ? 'on' : v === 'no' ? 'no' : 'unk'}" data-a="part" data-id="${p.id}">${esc(p.name)}${p.trial ? '（体験）' : ''}<span>${v === 'go' ? '行く' : v === 'no' ? '行かない' : 'まだ'}</span></button>`; }).join('') || '<span class="sub">「名簿・設定」で名前を入れてください</span>'}</div><p class="legend">押すたびに「行く → 行かない → まだ」と変わります。本人に聞いてから入れてください。</p><div class="bar"><input id="trial" placeholder="体験の人の名前" aria-label="体験の人の名前" style="width:190px">${btn('addtrial', '体験の人を足す')}</div></div>
+  <h2 id="s-staff">職員<small>${goS(ev).length}人</small></h2><div class="box pad"><div class="chips">${S.map(p => `<button type="button" class="chip ${ev.staff[p.id] ? 'on' : ''}" aria-pressed="${!!ev.staff[p.id]}" data-a="staff" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
+  <h2 id="s-sch">1日の流れ</h2><div class="box pad"><div class="rows sch">${ev.schedule.map((r, i) => `<div>${inp(`schedule.${i}.t`, r.t, 'type="time" class="time" aria-label="時刻"')}${inp(`schedule.${i}.what`, r.what, 'class="g" placeholder="すること" aria-label="すること"')}${inp(`schedule.${i}.who`, r.who, 'class="who" placeholder="職員" list="staffs" aria-label="職員"')}${del('schedule', r.id, 'この行')}</div>`).join('')}</div>${btn('add', '行を足す', 'line s', 'data-l="schedule"')}</div>
+  ${staffList(ev)}${ev.fixed ? docLine(ev, 'plan') : ''}<div class="bar" id="s-fix">${ev.fixed ? btn('fix', '計画中にもどす') : btn('fix', '計画を決めて、準備へ', 'main')}${docs([['plan', '計画書'], ['shiori', 'しおり（メンバー用）']])}<button type="button" class="text del" style="margin-left:auto" data-a="delev">このレクを消す</button></div>`;
+}
+const staffList = ev => `<datalist id="staffs">${listOf(ev.fac, 's').map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>`;
+
+function tPrep(ev, miss) {
+  const leg = ui.leg, wait = unseated(ev, leg), used = new Set(ev.cars.map(c => c.car)), free = db.cars.filter(c => c.fac === ev.fac && c.on && !used.has(c.id));
+  const left = ev.tasks.filter(t => !t.ok).length;
+  return `${missBox(miss, 'prep')}<h2 id="s-task">やること<small>のこり${left}件</small></h2><div class="box pad"><div class="rows task">${ev.tasks.map((t, i) => `<div class="${t.ok ? 'gone' : ''}"><input type="checkbox" class="check" data-b="tasks.${i}.ok" ${t.ok ? 'checked' : ''} aria-label="${esc(t.what)}ができた">${inp(`tasks.${i}.what`, t.what, 'class="g" aria-label="やること"')}${inp(`tasks.${i}.who`, t.who, 'class="who" placeholder="だれが" list="staffs" aria-label="だれが"')}${inp(`tasks.${i}.due`, t.due, 'type="date" class="date" aria-label="いつまでに"')}${!t.ok && t.due && diff(t.due) < 0 ? '<span class="late">期日すぎ</span>' : ''}${del('tasks', t.id, 'このやること')}</div>`).join('')}</div><div class="bar">${btn('add', 'やることを足す', 'line s', 'data-l="tasks"')}${!ev.tasks.length ? btn('mktask', 'いつものやることを入れる') : ''}</div></div>
+  <h2 id="s-car">配車<span class="r seg" role="group" aria-label="行き・帰り">${[['go', '行き'], ['back', '帰り']].map(([k, t]) => `<button type="button" data-a="leg" data-k="${k}" aria-pressed="${leg === k}">${t}</button>`).join('')}</span></h2>
+  <div class="box pad">${!ev.cars.length ? '<p class="sub">車を使うときは、下から使う車を選んでください。歩きや事業所の中のレクなら、このままで大丈夫です。</p>' : wait.length ? `<p class="sub" style="margin-bottom:8px">名前を押して選び（何人でも）、乗せる車の「ここに乗せる」を押します。</p><div class="chips">${wait.map(p => `<button type="button" class="chip ${ui.sel.has(p.id) ? 'sel' : ''}" aria-pressed="${ui.sel.has(p.id)}" data-a="pick" data-id="${p.id}">${esc(p.name)}${p.kind === 's' ? '<span class="sub">職員</span>' : ''}</button>`).join('')}</div>` : `<div class="note ok">${leg === 'go' ? '行き' : '帰り'}は全員の車が決まっています</div>`}
+    ${leg === 'back' && ev.cars.length ? `<div class="bar">${btn('same', '行きと同じにする')}</div>` : ''}
+    <div class="cars">${ev.cars.map((c, i) => { const k = db.cars.find(x => x.id === c.car) || { name: '（名簿にない車）', seats: 0 }, r = c[leg].filter(id => isGo(ev, id) && id !== c.driver), n = r.length + (c.driver && isGo(ev, c.driver) ? 1 : 0); return `<div class="car ${ui.sel.size ? 'ready' : ''}"><div class="h">${esc(k.name)}<span class="seat num ${n > k.seats ? 'over' : ''}">${n}／${k.seats}人${n > k.seats ? ' 定員オーバー' : ''}</span>${del('cars', c.id, esc(k.name))}</div>
+      <select data-b="cars.${i}.driver" aria-label="${esc(k.name)}の運転">${opt([['', '運転する人を選ぶ'], ...goS(ev).map(p => [p.id, '運転 ' + p.name])], c.driver)}</select><div class="chips">${r.map(id => `<button type="button" class="chip" data-a="unseat" data-c="${c.id}" data-id="${id}" aria-label="${esc(person(id).name)}をおろす">${esc(person(id).name)} <span class="sub">×</span></button>`).join('') || '<span class="sub">まだだれも乗っていません</span>'}</div>${ui.sel.size ? btn('seat', `ここに乗せる（${ui.sel.size}人）`, 'main s', `data-c="${c.id}"`) : ''}</div>`; }).join('')}</div>
+    ${free.length ? `<div class="bar"><span class="sub">使う車を足す</span>${free.map(c => btn('addcar', esc(c.name), 'line s', `data-id="${c.id}"`)).join('')}</div>` : ''}</div>
+  <h2 id="s-role">役割</h2><div class="box pad"><div class="rows">${ev.roles.map((r, i) => `<div>${inp(`roles.${i}.what`, r.what, 'class="g" aria-label="役割"')}${inp(`roles.${i}.who`, r.who, 'class="who" placeholder="だれが" list="staffs" aria-label="だれが"')}${del('roles', r.id, 'この役割')}</div>`).join('')}</div>${btn('add', '役割を足す', 'line s', 'data-l="roles"')}</div>
+  <h2 id="s-item">持ちもの</h2><div class="box pad"><div class="rows">${ev.items.map((r, i) => `<div class="${r.ok ? 'gone' : ''}"><input type="checkbox" class="check" data-b="items.${i}.ok" ${r.ok ? 'checked' : ''} aria-label="${esc(r.what)}を用意した">${inp(`items.${i}.what`, r.what, 'class="g" aria-label="持ちもの"')}${del('items', r.id, 'この持ちもの')}</div>`).join('')}</div>${btn('add', '持ちものを足す', 'line s', 'data-l="items"')}</div>${staffList(ev)}<div class="bar">${docs([['cars', '配車表'], ['shiori', 'しおり（メンバー用）']])}</div>`;
+}
+
+const FROM = [['rec', 'レク費・補助'], ['meal', '給食費など'], ['house', '法人・事業所'], ['self', '自分で払う']];
+function tMoney(ev, miss) {
+  const k = calc(ev), z = v => v == null ? '<span class="sub">－</span>' : v.toLocaleString();
+  const row = r => `<tr><td>${esc(r.p.name)}${r.p.trial ? '（体験）' : ''}</td><td><select data-a="pay" data-id="${r.p.id}" aria-label="${esc(r.p.name)}の払い方">${opt(PAY[r.p.kind], r.pay)}</select></td>${ev.costs.map((c, i) => `<td>${r.by[c.id] == null ? '<span class="sub">－</span>' : c.kind === 'each' ? `<select data-a="choose" data-c="${c.id}" data-id="${r.p.id}" aria-label="${esc(r.p.name)}の${esc(c.name)}">${opt([['', 'まだ'], ['none', 'なし'], ...c.opts.map(o => [o.id, `${o.n} ${num(o.p)}`])], c.picks[r.p.id] || '')}</select>` : c.kind === 'free' ? yenIn(`costs.${i}.amts.${r.p.id}`, c.amts[r.p.id] ?? '', `${r.p.name}の${c.name}`) : z(r.by[c.id])}</td>`).join('')}<td><b>${r.total.toLocaleString()}</b></td><td>${r.rec.toLocaleString()}</td><td class="${r.own ? 'minus' : ''}">${r.own.toLocaleString()}${r.own && r.why ? `<small>${r.why}</small>` : ''}</td><td class="${r.after < 0 ? 'minus' : ''}">${z(r.after)}</td></tr>`;
+  const orders = ev.costs.filter(c => c.kind === 'each' && c.opts.length);
+  return `${missBox(miss, 'money')}<h2>使えるお金</h2><div class="box pad grid"><label class="f w3">今回のレク費の上限（メンバー1人）${yenIn('cap', ev.cap, '今回のレク費の上限')}</label><label class="f w3">今回の補助の上限（職員1人）${yenIn('aid', ev.aid, '今回の補助の上限')}</label><p class="sub w6">上限か、その人の積立・補助の残りをこえた分は「自己負担」になります。${num(ev.cap) ? '' : 'レク費の上限を0にすると、積立の残りまで使えます。'}</p></div>
+  <h2 id="s-cost">かかる費用</h2><div class="box">${ev.costs.map((c, i) => `<div class="cost"><div class="l"><label class="f">なまえ${inp(`costs.${i}.name`, c.name, 'placeholder="例：昼食"')}</label><label class="f">だれの<select data-b="costs.${i}.who">${opt([['m', 'メンバー'], ['s', '職員'], ['all', '全員']], c.who)}</select></label><label class="f">決め方<select data-b="costs.${i}.kind">${opt([['same', '同じ金額'], ['each', 'メニューから選ぶ'], ['free', '人ごとに金額'], ['split', '合計を割る']], c.kind)}</select></label><label class="f">どこから<select data-b="costs.${i}.from">${opt(FROM, c.from)}</select></label>${c.kind === 'each' || c.kind === 'free' ? `<span class="sub">${c.kind === 'each' ? '下の表で選ぶ' : '下の表に書く'}</span>` : `<label class="f">${c.kind === 'split' ? '合計' : '1人'}${yenIn(`costs.${i}.amount`, c.amount, '金額')}</label>`}${del('costs', c.id, 'この費用')}</div>
+    ${c.kind === 'each' ? `<div class="opts">${c.opts.map((o, j) => `<span class="o">${inp(`costs.${i}.opts.${j}.n`, o.n, 'placeholder="メニュー" aria-label="メニュー"')}${yenIn(`costs.${i}.opts.${j}.p`, o.p, 'メニューの金額')}<button type="button" class="x" data-a="rmopt" data-c="${c.id}" data-id="${o.id}" aria-label="このメニューを消す">×</button></span>`).join('')}<button type="button" class="text" data-a="addopt" data-c="${c.id}">メニューを足す</button></div>` : ''}</div>`).join('') || '<div class="empty">まだ費用がありません</div>'}<div class="pad">${btn('add', '費用を足す', 'line s', 'data-l="costs"')}</div></div>
+  ${ev.costs.length && k.rows.length ? `<h2 id="s-each">ひとりずつの計算</h2><div class="box"><div class="scroll"><table class="m num"><thead><tr><th>なまえ</th><th style="text-align:left">払い方</th>${ev.costs.map(c => `<th>${esc(c.name || '費用')}</th>`).join('')}<th>合計</th><th>レク費・補助</th><th>自己負担</th><th>このあとの残り</th></tr></thead><tbody>${k.rows.filter(r => r.p.kind === 'm').map(row).join('')}${k.S.length ? `<tr class="sep"><td colspan="${ev.costs.length + 6}">職員（来た人だけ）</td></tr>` : ''}${k.rows.filter(r => r.p.kind === 's').map(row).join('')}</tbody></table></div>
+    <div class="sum num"><div>全部の合計<b>${yen(k.all)}</b></div><div>メンバーのレク費<b>${yen(k.recM)}</b></div><div>1人あたり<b>${yen(k.per)}</b></div><div>職員の補助<b>${yen(k.recS)}</b></div>${k.meal ? `<div>給食費など<b>${yen(k.meal)}</b></div>` : ''}${k.house ? `<div>法人・事業所<b>${yen(k.house)}</b></div>` : ''}<div>自己負担<b>${yen(k.own)}</b></div></div>${k.own ? `<div class="pad" style="padding-top:0"><div class="note warn">自己負担がある人：${k.rows.filter(r => r.own).map(r => `${esc(r.p.name)} ${yen(r.own)}${r.why ? `（${r.why}）` : ''}`).join('、')}</div></div>` : ''}${k.rest.length ? `<div class="pad sub">${k.rest.map(r => `「${esc(r.c.name)}」は割り切れず、${yen(r.left)}の端数があります。`).join('')}</div>` : ''}</div>` : ''}
+  ${orders.length ? `<h2>注文の数</h2><div class="box pad">${orders.map(c => `<b>${esc(c.name)}</b><div class="chips" style="margin:6px 0 10px">${count(ev, c).map(o => `<span class="chip">${esc(o.n)} <b class="num">${o.q}</b></span>`).join('')}</div>`).join('')}</div>` : ''}<div class="bar">${docs([...(orders.length ? [['order', '注文表']] : []), ['account', '会計報告']])}</div>`;
+}
+const count = (ev, c) => { const l = [...(c.who !== 's' ? goM(ev) : []), ...(c.who !== 'm' ? goS(ev) : [])]; return c.opts.map(o => ({ ...o, q: l.filter(p => c.picks[p.id] === o.id).length })); };
+const sorted = ev => [...ev.schedule].filter(r => r.what || r.t).sort((a, b) => (a.t || '99').localeCompare(b.t || '99'));
+
+function tDay(ev) {
+  const leg = ui.leg, s = sorted(ev), n = new Date(), hm = pad(n.getHours()) + ':' + pad(n.getMinutes()); let now = -1; if (ev.date === today()) s.forEach((r, i) => { if (r.t && r.t <= hm) now = i; });
+  const all = [...goM(ev), ...goS(ev)], ck = ev.roll[leg], ok = all.filter(p => ck[p.id]).length, chip = p => `<button type="button" class="chip ${ck[p.id] ? 'ok' : ''}" aria-pressed="${!!ck[p.id]}" data-a="roll" data-id="${p.id}">${ck[p.id] ? '✓ ' : ''}${esc(p.name)}</button>`;
+  const groups = ev.cars.map(c => ({ t: (db.cars.find(x => x.id === c.car) || {}).name || '車', l: [c.driver, ...c[leg].filter(x => x !== c.driver)].filter(id => id && isGo(ev, id)).map(person) })), w = unseated(ev, leg); if (w.length) groups.push({ t: ev.cars.length ? '車がまだの人' : '全員', l: w });
+  const abs = db.people.filter(p => ev.absent[p.id]);
+  return `<h2 id="s-roll">人数の確認<small class="num">${ok}／${all.length}人</small><span class="r seg" role="group" aria-label="行き・帰り">${[['go', '行き'], ['back', '帰り']].map(([k, t]) => `<button type="button" data-a="leg" data-k="${k}" aria-pressed="${leg === k}">${t}</button>`).join('')}</span></h2>
+  ${all.length ? (ok === all.length ? '<div class="note ok">全員そろいました</div>' : `<div class="note warn">あと${all.length - ok}人：${esc(names(all.filter(p => !ck[p.id])))}</div>`) : ''}
+  <div class="cars">${groups.filter(g => g.l.length).map(g => `<div class="car"><div class="h" style="margin-bottom:10px">${esc(g.t)}<span class="seat num">${g.l.filter(p => ck[p.id]).length}／${g.l.length}人</span></div><div class="chips">${g.l.map(chip).join('')}</div></div>`).join('')}</div>
+  <h2>今日の流れ</h2><div class="box">${s.length ? `<ul class="tl">${s.map((r, i) => `<li class="${i === now ? 'now' : ''}"><time class="num">${esc(r.t || '')}</time><div><div class="p">${esc(r.what)}</div>${r.who ? `<div class="w">${esc(r.who)}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="empty">「計画」で1日の流れを書くと、ここに出ます</div>'}</div>
+  <h2>役割</h2><div class="box pad">${ev.roles.filter(r => r.what).map(r => `${esc(r.what)}：<b>${esc(r.who || 'まだ')}</b>`).join('<br>') || '<span class="sub">まだありません</span>'}</div>
+  <h2>きょう来られなくなった人</h2><div class="box pad"><select data-a="absent" aria-label="当日お休みの人を選ぶ">${opt([['', '名前を選ぶ'], ...all.map(p => [p.id, p.name])], '')}</select>${abs.length ? `<div class="chips" style="margin-top:12px">${abs.map(p => `<button type="button" class="chip no" data-a="present" data-id="${p.id}">${esc(p.name)} お休み　<b>もどす</b></button>`).join('')}</div>` : ''}<p class="legend">選ぶと、人数・配車・お金の計算からも外れます。</p></div>
+  <h2>ひとことメモ<small>報告書にそのまま入ります</small></h2>${voices(ev)}<div class="bar">${btn('tab', 'このまま報告を書く', 'main', 'data-k="report"')}</div>`;
+}
+const voices = ev => `<div class="box pad">${ev.voices.map(v => `<div class="voice"><span class="tag">${v.k === 'm' ? 'メンバー' : '職員'}</span><div class="g">${esc(v.tx)}</div>${del('voices', v.id, 'このひとこと')}</div>`).join('')}<textarea id="vtx" aria-label="ひとこと" placeholder="聞いた言葉、うれしかった場面など。名前は書かなくて大丈夫">${esc(ui.vtx || '')}</textarea><div class="bar">${btn('voice', 'メンバーの声として残す', 'line s', 'data-k="m"')}${btn('voice', '職員の気づきとして残す', 'line s', 'data-k="s"')}</div></div>`;
+
+function tReport(ev) {
+  const k = calc(ev), st = status(ev), miss = repMiss(ev), M = listOf(ev.fac, 'm'), S = listOf(ev.fac, 's'), open = ui.part === ev.id || !k.M.length || !ev.date || !ev.reporter; if (open) ui.part = ev.id;
+  if (ev.off) return `<div class="note info">「行わなかった」として記録しています。</div><div class="bar">${btn('skip', '行ったことにもどす')}</div>`;
+  const tog = (p, on) => `<button type="button" class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-a="came" data-id="${p.id}">${esc(p.name)}</button>`;
+  return `${ev.done ? `<div class="note ok"><b>報告を出しました</b>　${jp(ev.doneAt)}　${esc(ev.reporter ? person(ev.reporter).name : '')}<br>下の内容は、あとからでも直せます。</div>` : ''}
+  ${open ? `<h2 id="s-who">行った日と人</h2><div class="box pad grid"><label class="f w3">行った日${inp('date', ev.date, 'type="date"')}</label>${repSel(ev, 'w3')}
+    <div class="w6"><b>メンバー${k.M.length}人・職員${k.S.length}人</b><span class="sub">　来た人を青にしてください</span><div class="chips" style="margin-top:8px">${M.map(p => tog(p, isGo(ev, p.id))).join('')}</div><div class="sub" style="margin:12px 0 6px">職員</div><div class="chips">${S.map(p => tog(p, isGo(ev, p.id))).join('')}</div></div>
+    <label class="f w6">ほかの参加（講師・ほかの事業所など。いなければ空のまま）${inp('guests', ev.guests, 'placeholder="例：講師1人、サヴァ2人"')}</label></div>`
+  : `<div id="s-who" class="box pad" style="display:flex;gap:12px;align-items:center"><div style="flex:1"><b>${jp(ev.date)}　メンバー${k.M.length}人・職員${k.S.length}人${ev.guests ? '・' + esc(ev.guests) : ''}</b><div class="sub">報告する人：${esc(person(ev.reporter).name)}</div></div>${btn('partopen', 'なおす')}</div>`}
+  <h2>当日の様子</h2><div class="box pad"><textarea data-b="story" aria-label="当日の様子" style="min-height:130px" placeholder="何をして、どんな様子だったか。2〜3行で大丈夫">${esc(ev.story)}</textarea><div class="bar">${!ev.story.trim() && sorted(ev).length ? btn('draft', '1日の流れから下書きを入れる') : ''}<span class="sub">スマホのキーボードのマイクで、話して入れてもOK</span></div></div>
+  <h2>感想<small>聞いた言葉のまま、1つずつ</small></h2>${voices(ev)}
+  ${Object.values(ev.loop).some(x => x.st === 'do') ? `<h2 id="s-ok">前の反省は、生かせた？</h2><div class="box pad">${Object.entries(ev.loop).filter(([, x]) => x.st === 'do').map(([key, x]) => `<div class="loop"><div class="g">${esc(x.tx)}</div><div class="chips">${[['yes', '生かせた'], ['no', '次もつづける']].map(([k, t]) => `<button type="button" class="chip ${x.ok === k ? 'on' : ''}" aria-pressed="${x.ok === k}" data-a="loopok" data-k="${k}" data-key="${esc(key)}">${t}</button>`).join('')}</div></div>`).join('')}</div>` : ''}
+  <h2>反省・次に生かすこと<small>1行に1つ。次の計画に出ます。ほかの事業所のヒントにもなるので、人の名前は書かないでください</small></h2><div class="box pad"><textarea data-b="nextTime" aria-label="反省・次に生かすこと" placeholder="例：休けいを1回ふやす">${esc(ev.nextTime)}</textarea>${!ev.nextTime.trim() ? `<div class="bar"><button type="button" class="chip ${ev.noLearn ? 'on' : ''}" aria-pressed="${ev.noLearn}" data-a="nolearn">とくになし</button></div>` : ''}</div>
+  <h2>次回</h2><div class="box pad grid"><label class="f w3">次の日にち（決まっていれば）${inp('nextDate', ev.nextDate, `type="date" ${ev.done ? 'disabled' : ''}`)}</label><p class="sub w3" style="align-self:end">入れておくと、次の予定が自動でできます。</p><label class="f w6">写真の場所（あれば。Googleドライブのリンク）${inp('photo', ev.photo)}</label></div>
+  ${ev.done ? `<div class="bar">${btn('paper', '実施報告書を印刷', 'main', 'data-k="report"')}${btn('done', '報告を取り下げる')}</div>${docLine(ev, 'report')}` : `${miss.length ? `<div class="note warn" style="margin-top:24px">あと${miss.length}つで出せます：${miss.join('、')}</div>` : ''}<div class="bar" id="s-out">${btn('done', '報告を出す', 'main')}${btn('paper', '実施報告書を見てみる', 'line', 'data-k="report"')}${st === 'report' ? '<button type="button" class="text" data-a="skip">このレクは行わなかった</button>' : ''}</div>`}
+  <h2 id="s-acct">会計<small>${!ev.costs.length ? '費用がなければ、このままで大丈夫' : ev.acct ? 'すんでいます' : '報告を出したあとでも大丈夫'}</small></h2><div class="box pad"><div class="sub num" style="margin-bottom:8px">「お金」で計算した合計 <b>${yen(k.all)}</b>（メンバー1人あたり ${yen(k.per)}）</div><div class="rows">${ev.receipts.map((r, i) => `<div>${inp(`receipts.${i}.what`, r.what, 'class="g" placeholder="お店・内容" aria-label="お店・内容"')}<span style="width:140px">${yenIn(`receipts.${i}.amount`, r.amount, '払った金額')}</span>${del('receipts', r.id, 'このレシート')}</div>`).join('')}</div>${btn('add', 'レシートを足す', 'line s', 'data-l="receipts"')}
+    ${ev.receipts.length ? `<div class="note ${k.gap ? 'warn' : 'ok'}" style="margin-top:14px">${k.gap ? `レシートの合計${yen(k.paid)}は、計算した合計より${yen(Math.abs(k.gap))}${k.gap > 0 ? '多い' : '少ない'}です。「お金」の費用か、レシートを確かめてください。` : `レシートの合計${yen(k.paid)}と、計算した合計が合っています`}</div>` : ''}
+    <div class="bar">${ev.costs.length ? btn('acct', ev.acct ? '会計をやりなおす' : '会計を終える') : ''}${btn('paper', '会計報告を印刷', 'line s', 'data-k="account"')}</div>${ev.acct ? docLine(ev, 'account') : ''}</div>`;
+}
+
+const nowYm = () => today().slice(0, 7);
+// その年度の、ひとり分の帳面
+function book(p, fy) {
+  const L = ledger(p.fac, fy), s = p.kind === 's', set = db.set[p.fac], track = num(s ? set.staff : set.month) > 0 && !p.trial; let used = 0, own = 0, usedNow = 0, ownNow = 0;
+  const rows = fyMonths(fy).map(ym => { const its = L.evs.filter(e => evYm(e) === ym).map(e => ({ e, r: L.res[e.id].rows.find(r => r.p.id === p.id), real: e.done || gone(e) })).filter(x => x.r); let rec = 0, o = 0; its.forEach(x => { rec += x.r.rec; o += x.r.own; if (x.real) { usedNow += x.r.rec; ownNow += x.r.own; } }); used += rec; own += o; return { ym, its, rec, own: o, saved: s ? 0 : counted(p, ym) ? num(set.month) : 0, left: track ? (s ? num(set.staff) : savedTo(p, fy, ym)) - used : null }; });
+  const till = fy < fyOf(today()) ? fyMonths(fy)[11] : nowYm(), saved = s ? num(set.staff) : savedTo(p, fy, till);
+  return { rows, saved: track ? saved : 0, used, own, usedNow, ownNow, track, left: track ? saved - usedNow - num(((p.settle || {})[fy] || {}).amt) : null };
+}
+const takeYm = ym => { if (db.set[db.fac].when === 'same') return ym; const d = parse(ym + '-01'); d.setMonth(d.getMonth() - 1); return iso(d).slice(0, 7); };
+const ymJ = ym => Number(ym.slice(5)) + '月';
+const bookPeople = (kind) => { const L = ledger(db.fac, ui.fy), ids = new Set(L.evs.flatMap(e => L.res[e.id].rows.map(r => r.p.id))); return db.people.filter(p => p.fac === db.fac && p.kind === kind && (p.on || ids.has(p.id) || (p.to && p.to >= fyMonths(ui.fy)[0]))); };
+function vFee() {
+  const p = ui.who && db.people.find(x => x.id === ui.who); if (p && p.fac === db.fac) return vBook(p);
+  const set = db.set[db.fac], t = ui.fee || 'all', head = `<h2 style="margin-top:24px">レク費${yearNav()}</h2><div class="seg" role="group" aria-label="見方">${[['all', '全体（経理）'], ['each', 'ひとりずつ'], ['settle', '集金・精算']].map(([k, x]) => `<button type="button" data-a="feetab" data-k="${k}" aria-pressed="${t === k}">${x}</button>`).join('')}</div>${!num(set.month) ? '<div class="note info" style="margin-top:12px">毎月の積立の額が、まだ入っていません。「名簿・設定」で入れると、ひとりずつの残りを計算します。</div>' : ''}`;
+  if (t === 'each') return head + grid('m', 'メンバー') + grid('s', '職員') + `<p class="legend">名前を押すと、その人の明細が出ます。うすい字は、これからの予定です。赤い字は自己負担です。／は、まだ積立が始まっていない月です。</p>`;
+  if (t === 'settle') return head + vSettle();
+  const L = ledger(db.fac, ui.fy), B = bookPeople('m').map(p => book(p, ui.fy)), sum = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0), F = ['all', 'recM', 'recS', 'meal', 'house', 'own', 'left'], real = L.evs.filter(e => e.done || gone(e)), tot = l => F.map(f => l.reduce((a, e) => a + L.res[e.id][f], 0));
+  const line = a => a.map(v => `<td>${v.toLocaleString()}</td>`).join(''), T = tot(real), low = bookPeople('m').filter(p => book(p, ui.fy).rows.some(r => r.left != null && r.left < 0));
+  return head + `<div class="box sum num" style="margin-top:14px"><div>メンバーの積立（全員）<b>${yen(sum(B, 'saved'))}</b></div><div>使ったレク費<b>${yen(T[1])}</b></div><div>積立の残り<b>${yen(sum(B, 'left'))}</b></div><div>職員の補助<b>${yen(T[2])}</b></div><div>自己負担<b>${yen(T[5])}</b></div></div>
+  ${low.length ? `<div class="note warn" style="margin-top:12px">積立より先に使っている人がいます：${esc(names(low))}</div>` : ''}
+  <div class="box scroll" style="margin-top:14px"><table class="m num"><thead><tr><th>月</th><th style="text-align:left">レク</th><th>メンバー</th><th>職員</th><th>全部の合計</th><th>レク費</th><th>職員の補助</th><th>給食費など</th><th>法人・事業所</th><th>自己負担</th><th>端数</th></tr></thead><tbody>${fyMonths(ui.fy).map(ym => { const l = L.evs.filter(e => evYm(e) === ym), n = Number(ym.slice(5)) + '月'; return l.map((e, i) => { const k = L.res[e.id], pl = !(e.done || gone(e)); return `<tr class="${pl ? 'pl' : ''}"><td>${i ? '' : n}</td><td style="text-align:left"><button type="button" class="text" style="padding:0" data-a="open" data-id="${e.id}" data-t="money">${esc(e.title)}</button>${pl ? ' 予定' : e.costs.length && !e.acct ? ' <span class="sub">会計がまだ</span>' : ''}</td><td>${k.M.length}</td><td>${k.S.length}</td>${line(F.map(f => k[f]))}</tr>`; }).join('') || `<tr><td>${n}</td><td style="text-align:left"><span class="sub">－</span></td>${'<td></td>'.repeat(9)}</tr>`; }).join('')}</tbody><tfoot><tr><td>合計</td><td style="text-align:left">終わったレク</td><td></td><td></td>${line(T)}</tr></tfoot></table></div>
+  <div class="bar">${btn('csv', '経理用の表を保存（CSV）')}</div><p class="legend">合計は、終わったレクだけです。CSVには、レクごと・ひとりごとの金額が入ります。</p>`;
+}
+// 精算：年度の残りを返して0にする。退所した人は、年度の途中でもできる
+function settleRow(p) {
+  const fy = ui.fy, b = book(p, fy), done = (p.settle || {})[fy], over = nowYm() >= fyMonths(fy)[11], open = over || !!p.to, saved = savedTo(p, fy, open ? fyMonths(fy)[11] : nowYm());
+  const left = saved - b.usedNow, wait = b.rows.flatMap(r => r.its).filter(x => !x.e.acct && x.e.costs.length).length;
+  return { p, b, done, open, saved, left, wait };
+}
+function vSettle() {
+  const set = db.set[db.fac], L = bookPeople('m').filter(p => !p.trial && fyMonths(ui.fy).some(m => counted(p, m))), R = L.map(settleRow), ms = fyMonths(ui.fy), m = num(set.month); if (!m) return '';
+  const st = x => x.done ? `${jp(x.done.date)}に精算ずみ${x.done.amt !== x.left ? `<small class="minus">あとから金額が変わりました（いまの計算 ${x.left.toLocaleString()}円）</small>` : ''}` : x.open ? (x.wait ? `<span class="sub">会計がまだのレクが${x.wait}件</span>` : x.left < 0 ? 'たりない分をもらう' : x.left ? 'まだ' : '残りなし') : '<span class="sub">年度の途中</span>';
+  return `<h2>集金<small>1人 毎月${yen(m)}</small></h2><div class="box scroll"><table class="m num"><thead><tr><th>何月分</th><th>集める月</th><th>人数</th><th>合計</th></tr></thead><tbody>${ms.map(ym => { const n = L.filter(p => counted(p, ym)).length; return `<tr><td>${ymJ(ym)}分</td><td>${ymJ(takeYm(ym))}</td><td>${n}</td><td>${(n * m).toLocaleString()}</td></tr>`; }).join('')}</tbody></table></div>
+  ${set.when === 'same' ? '' : `<p class="legend">${ymJ(takeYm(ms[0]))}に集めたお金は、次の年度の4月分です。前の年度の精算には入れません。</p>`}
+  <h2>精算<small>3月末に残りを返して、4月分からまた0円で始めます</small></h2><div class="box scroll"><table class="m num"><thead><tr><th>なまえ</th><th>残り</th><th style="text-align:left">ようす</th><th>何月分から</th><th>何月分まで</th><th>積立</th><th>使った</th></tr></thead><tbody>${R.map(x => { const c = ms.filter(q => counted(x.p, q)); return `<tr><td><button type="button" class="text" style="padding:0" data-a="who" data-id="${x.p.id}">${esc(x.p.name)}</button></td><td class="${x.left < 0 ? 'minus' : ''}"><b>${x.left.toLocaleString()}</b></td><td style="text-align:left;white-space:normal;min-width:130px">${x.open && x.left && !x.wait && !x.done ? '' : st(x)} ${x.done ? `<button type="button" class="text" data-a="unsettle" data-id="${x.p.id}">とり消す</button>` : x.open && x.left && !x.wait ? btn('settle', x.left < 0 ? 'もらった' : '返した', 'line s', `data-id="${x.p.id}"`) : ''}</td><td>${ymJ(c[0])}分</td><td>${x.open ? ymJ(c[c.length - 1]) + '分' : '－'}</td><td>${x.saved.toLocaleString()}</td><td>${x.b.usedNow.toLocaleString()}</td></tr>`; }).join('')}</tbody></table></div>
+  <p class="legend">入所・退所で集金の月がずれたときは、名前を押して「何月分から・何月分まで」を直すと、残りも変わります。</p>`;
+}
+function grid(kind, title) {
+  const ms = fyMonths(ui.fy), ps = bookPeople(kind), s = kind === 's', now = nowYm();
+  const bs = ps.map(p => [p, book(p, ui.fy)]);
+  return `<h2>${title}${s ? `<small>補助は1人 年${yen(db.set[db.fac].staff)}</small>` : `<small>積立は1人 毎月${yen(db.set[db.fac].month)}</small>`}</h2><div class="box scroll"><table class="m num"><thead><tr><th>なまえ</th>${ms.map(m => `<th>${Number(m.slice(5))}月</th>`).join('')}<th>${s ? '補助' : '積立'}</th><th>使った</th><th>いまの残り</th><th>自己負担</th></tr></thead><tbody>${bs.map(([p, b]) => `<tr><td><button type="button" class="text" style="padding:0" data-a="who" data-id="${p.id}">${esc(p.name)}</button>${p.trial ? '<small class="sub">体験</small>' : p.from && p.from > ms[0] ? `<small class="sub">${Number(p.from.slice(5))}月から</small>` : ''}</td>${b.rows.map(r => `<td class="${r.its.some(x => !x.real) ? 'pl' : ''}">${r.its.length ? r.rec.toLocaleString() : !s && b.track && !r.saved && r.ym <= now ? '<span class="sub">／</span>' : ''}${r.own ? `<small class="minus">${r.own.toLocaleString()}</small>` : ''}</td>`).join('')}<td>${b.track ? b.saved.toLocaleString() : '－'}</td><td>${b.usedNow.toLocaleString()}</td><td class="${b.left < 0 ? 'minus' : ''}"><b>${b.left == null ? '－' : b.left.toLocaleString()}</b></td><td class="${b.ownNow ? 'minus' : ''}">${b.ownNow.toLocaleString()}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const bookRows = (p, b) => b.rows.map(r => { const n = Number(r.ym.slice(5)) + '月', l = r.its.length ? r.its : [null]; return l.map((x, i) => `<tr class="${x && !x.real ? 'pl' : ''}"><td style="white-space:nowrap">${i ? '' : n}</td>${p.kind === 'm' ? `<td class="n">${i || !r.saved ? '' : r.saved.toLocaleString()}</td>` : ''}<td style="text-align:left">${x ? esc(x.e.title) + (x.real ? '' : '（予定）') : ''}</td><td class="n">${x ? x.r.total.toLocaleString() : ''}</td><td class="n">${x ? x.r.rec.toLocaleString() : ''}</td><td class="n">${x ? (x.r.meal + x.r.house).toLocaleString() : ''}</td><td class="n ${x && x.r.own ? 'minus' : ''}">${x ? x.r.own.toLocaleString() + (x.r.own && x.r.why ? `<small style="display:block">${x.r.why}</small>` : '') : ''}</td><td class="n">${i === l.length - 1 && r.left != null && !(p.from && r.ym < p.from && !r.its.length) ? r.left.toLocaleString() : ''}</td></tr>`).join(''); }).join('');
+const bookHead = p => `<tr><th>月</th>${p.kind === 'm' ? '<th class="n">積立</th>' : ''}<th style="text-align:left">レク</th><th class="n">かかった額</th><th class="n">${p.kind === 'm' ? 'レク費' : '補助'}</th><th class="n">給食費・法人</th><th class="n">自己負担</th><th class="n">残り</th></tr>`;
+function vBook(p) {
+  const b = book(p, ui.fy), i = db.people.indexOf(p), m = p.kind === 'm';
+  return `<button type="button" class="text back" data-a="who" data-id="">← ひとりずつの表へ</button><h1>${esc(p.name)}<span class="sub" style="font-size:14px;font-weight:400">　${p.trial ? '体験' : m ? 'メンバー' : '職員'}</span></h1><h2 style="margin-top:12px">明細${yearNav()}</h2>
+  <div class="box sum num"><div>${m ? 'いままでの積立' : '1年の補助'}<b>${b.track ? yen(b.saved) : '－'}</b></div><div>使った<b>${yen(b.usedNow)}</b></div><div>いまの残り<b>${b.left == null ? '－' : yen(b.left)}</b></div><div>自己負担<b>${yen(b.ownNow)}</b></div></div>
+  <div class="box scroll" style="margin-top:14px"><table class="m num"><thead>${bookHead(p)}</thead><tbody>${bookRows(p, b)}</tbody></table></div>
+  ${m && !p.trial ? `<div class="box pad grid" style="margin-top:14px"><label class="f">積立は何月分から（空なら4月分から）${inp(`@people.${i}.from`, p.from, 'type="month"')}</label><label class="f">積立は何月分まで（退所のとき）${inp(`@people.${i}.to`, p.to, 'type="month"')}</label><label class="f">前の年度から持ちこす額（精算したら空のまま）${yenIn(`@people.${i}.carry.${ui.fy}`, (p.carry || {})[ui.fy] ?? '', '前の年度からの持ちこし')}</label><p class="sub w6">入所・退所の月は、集金とずれることがあります。実際にもらった分に合わせてください。</p></div>` : ''}${(p.settle || {})[ui.fy] ? `<div class="note info" style="margin-top:14px">${jp(p.settle[ui.fy].date)}に精算ずみ（${yen(p.settle[ui.fy].amt)}）</div>` : ''}<div class="bar">${btn('paper', 'この人の明細を印刷', 'line s', 'data-k="book"')}</div>`;
+}
+function csvText() {
+  const L = ledger(db.fac, ui.fy), q = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t) && typeof v !== 'number') t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }, out = [['日にち', 'レク', '状態', '名前', '区分', '払い方', 'かかった額', 'レク費・補助', '給食費など', '法人・事業所', '自己負担', '自己負担のわけ', 'このあとの残り']];
+  L.evs.forEach(e => { const k = L.res[e.id], st = e.done || gone(e) ? '終わった' : '予定'; k.rows.forEach(r => out.push([e.date || e.ym, e.title, st, r.p.name, r.p.trial ? '体験' : r.p.kind === 'm' ? 'メンバー' : '職員', PAY[r.p.kind].find(x => x[0] === r.pay)[1], r.total, r.rec, r.meal, r.house, r.own, r.own ? r.why : '', r.after ?? ''])); k.rest.forEach(x => out.push([e.date || e.ym, e.title, st, '（端数）', x.c.name, '', x.left, '', '', '', '', '', ''])); });
+  return out.map(r => r.map(q).join(',')).join('\r\n');
+}
+function csv() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText()], { type: 'text/csv' })); a.download = `レク費_${FACS[db.fac]}_令和${ui.fy - 2018}年度.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function vSet() {
+  const set = db.set[db.fac], f = db.fac, sec = (kind, t) => `<h2>${t}<small>${listOf(f, kind).length}人</small></h2><div class="box pad"><div class="rows">${db.people.map((p, i) => p.fac === f && p.kind === kind && p.on ? `<div>${inp(`@people.${i}.name`, p.name, `class="g" aria-label="${t}の名前"`)}${kind === 'm' ? `<label class="sub" style="display:flex;align-items:center;gap:6px;white-space:nowrap">積立は何月分から${inp(`@people.${i}.from`, p.from, 'type="month" style="width:150px"')}</label><label class="sub" style="display:flex;align-items:center;white-space:nowrap"><input type="checkbox" class="check" data-b="@people.${i}.trial" ${p.trial ? 'checked' : ''}>体験</label>` : ''}<button type="button" class="text del" data-a="off" data-l="people" data-id="${p.id}">名簿から外す</button></div>` : '').join('')}</div><div class="bar">${btn('addp', t + 'を足す', 'line s', `data-k="${kind}"`)}${kind === 'm' ? btn('many', '名前をまとめて入れる') : newStaff().length ? btn('roster', `職員名簿から入れる（${newStaff().length}人）`) : ''}</div>${offList('people', p => p.fac === f && p.kind === kind)}</div>`;
+  return `<h2 style="margin-top:24px">${FACS[f]}の設定</h2>${SERVER ? `<div class="note info">ここの名簿とお金は、${FACS[f]}の職員と管理者だけが見られます。はじめての人は <a href="?demo=1" target="_blank">架空の見本で練習</a> できます。</div>` : '<div class="note warn">これは練習用です。本当のメンバー・職員の名前を入れないでください。入力はこの端末のブラウザの中だけに残ります。</div>'}
+  <div class="box pad grid" style="margin-top:14px"><label class="f w3">レク費の積立（メンバー1人・毎月）${yenIn(`@set.${f}.month`, set.month, '毎月の積立')}</label><label class="f w3">職員への補助（1人・1年）${yenIn(`@set.${f}.staff`, set.staff, '職員への補助')}</label><label class="f w6">積立がたりない人は<select data-b="@set.${f}.short">${opt([['own', 'たりない分を自己負担にする'], ['ahead', '先に使って、あとの積立でうめる（残りがマイナスになる）']], set.short)}</select></label><label class="f w6">積立を集める月<select data-b="@set.${f}.when">${opt([['pre', '前の月（4月分は3月に集める）'], ['same', 'その月（4月分は4月に集める）']], set.when || 'pre')}</select></label><p class="sub w6">積立は4月分から3月分までで1年度です。3月末に精算して、また0円から始めます。体験の人には積立がなく、はじめは自費になります。</p></div>
+  ${sec('m', 'メンバー')}${sec('s', '職員')}<h2>車</h2><div class="box pad"><div class="rows">${db.cars.map((c, i) => c.fac === f && c.on ? `<div>${inp(`@cars.${i}.name`, c.name, 'class="g" aria-label="車の名前"')}<label class="sub" style="display:flex;align-items:center;gap:6px;white-space:nowrap">定員${inp(`@cars.${i}.seats`, c.seats, 'data-n="1" inputmode="numeric" style="width:64px"')}</label><button type="button" class="text del" data-a="off" data-l="cars" data-id="${c.id}">外す</button></div>` : '').join('')}</div>${btn('addc', '車を足す')}${offList('cars', c => c.fac === f)}</div>
+  ${SERVER ? '' : `<div class="bar" style="margin-top:32px">${btn('reset', '見本のデータにもどす')}</div>`}`;
+}
+const newStaff = () => SERVER ? (srv.staff[db.fac] || []).filter(n => !db.people.some(p => p.fac === db.fac && p.kind === 's' && p.name === n)) : [];
+const newP = (kind, name) => ({ id: uid(), fac: db.fac, kind, name, on: true, from: '', to: '', trial: false, carry: {} });
+const offList = (l, fn) => { const a = db[l].filter(x => !x.on && fn(x)); return a.length ? `<p class="legend">外したもの：${a.map(x => `<button type="button" class="text" data-a="on" data-l="${l}" data-id="${x.id}">${esc(x.name)} をもどす</button>`).join(' ')}</p>` : ''; };
+
+/* ───────── 書類 ───────── */
+function paper(kind) {
+  if (kind === 'book') { const p = db.people.find(x => x.id === ui.who), b = book(p, ui.fy); sheet(`<h1>レク費の明細</h1><div class="o">社会福祉法人 蒼渓会　${FACS[p.fac]}　令和${ui.fy - 2018}年度</div><h3>${esc(p.name)}</h3><table class="list">${bookHead(p)}${bookRows(p, b)}</table><p style="margin-top:4mm">${jp(today())}まで　使った額 ${yen(b.usedNow)}${(p.settle || {})[ui.fy] ? `　精算 ${yen(p.settle[ui.fy].amt)}（${jp(p.settle[ui.fy].date)}）` : ''}　残り ${b.left == null ? '－' : yen(b.left)}　自己負担 ${yen(b.ownNow)}</p>`); return; }
+  sheet(paperBody(kind, cur()), kind === 'shiori');
+}
+function paperBody(kind, ev) {
+  const k = calc(ev), fac = FACS[ev.fac], tr = (a, b) => `<tr><th>${a}</th><td class="pre">${esc(b || '')}</td></tr>`, org = `<div class="o">社会福祉法人 蒼渓会　${fac}</div>`;
+  const time = [ev.meet && '集合 ' + ev.meet, ev.depart && '出発 ' + ev.depart, ev.end && '終わり ' + ev.end].filter(Boolean).join('　'), stamp = '<table class="stamp"><tr><th>理事長</th><th>施設長</th></tr><tr><td></td><td></td></tr></table>';
+  const no = db.people.filter(p => p.kind === 'm' && (ev.part[p.id] === 'no' || ev.absent[p.id]));
+  const flow = `<table class="list"><tr><th style="width:22mm">時刻</th><th>内容</th><th style="width:34mm">職員</th></tr>${sorted(ev).map(r => `<tr><td>${esc(r.t)}</td><td>${esc(r.what)}</td><td>${esc(r.who)}</td></tr>`).join('')}</table>`;
+  const money = [`メンバー${k.M.length}人　レク費 ${yen(k.recM)}（1人あたり ${yen(k.per)}）`, k.recS && `職員の補助 ${yen(k.recS)}`, k.meal && `給食費など ${yen(k.meal)}`, k.house && `法人・事業所 ${yen(k.house)}`, k.own && `自己負担 ${yen(k.own)}`].filter(Boolean).join('\n');
+  const cars = (leg, t) => `<h3>${t}</h3><div class="carp">${ev.cars.map(c => `<div><b>${esc((db.cars.find(x => x.id === c.car) || {}).name)}</b><br>運転：${esc(c.driver ? person(c.driver).name : 'まだ')}<br>${esc(names(c[leg].filter(id => isGo(ev, id) && id !== c.driver).map(person)))}</div>`).join('')}</div>`;
+  const vo = t => ev.voices.filter(v => v.k === t).map(v => '・' + v.tx).join('\n');
+  return {
+    plan: () => `<h1>行事計画書</h1>${org}<table>${tr('行事名', ev.title)}${tr('実施責任者', names(ev.leads.map(person)))}${tr('協力者', names(k.S.filter(p => !ev.leads.includes(p.id))))}${tr('目的', ev.purpose)}${tr('日時', reiwa(ev.date) + '\n' + time)}${tr('行き先', ev.place)}${tr('参加者', `メンバー${k.M.length}人：${names(k.M)}\n職員${k.S.length}人：${names(k.S)}`)}${tr('参加しない人', names(no))}${tr('雨のとき', ev.rain)}${tr('乗りもの', ev.cars.map(c => (db.cars.find(x => x.id === c.car) || {}).name).join('、'))}${tr('経費', money)}${tr('持ちもの', ev.items.map(i => i.what).filter(Boolean).join('、'))}${tr('役割', ev.roles.filter(r => r.what && r.who).map(r => `${r.what}：${r.who}`).join('\n'))}</table><h3>1日の流れ</h3>${flow}${stamp}`,
+    report: () => `<h1>実施報告書</h1>${org}<table>${tr('種類', KINDS[ev.kind])}${tr('名前', ev.title)}${tr('実施責任者', names(ev.leads.map(person)))}${tr('目的', ev.purpose)}${tr('日時', reiwa(ev.date) + '\n' + time)}${tr('報告', reiwa(ev.doneAt || today()) + '　' + (ev.reporter ? person(ev.reporter).name : ''))}${tr('行き先', ev.place)}${tr('参加者', `メンバー${k.M.length}人：${names(k.M)}\n職員${k.S.length}人：${names(k.S)}${ev.guests ? '\nほか：' + ev.guests : ''}`)}${tr('参加しなかった人', names(no))}${tr('経費', money)}${tr('実施内容', ev.story)}${tr('メンバーの感想', vo('m'))}${ev.good ? tr('よかったこと', ev.good) : ''}${tr('職員の気づき', vo('s'))}${Object.values(ev.loop).some(x => x.st === 'do') ? tr('前の反省を生かせたか', Object.values(ev.loop).filter(x => x.st === 'do').map(x => `${{ yes: '生かせた', no: '次もつづける' }[x.ok] || '（まだ）'}：${x.tx}`).join('\n')) : ''}${tr('反省・次に生かすこと', ev.nextTime || (ev.noLearn ? 'とくになし' : ''))}${tr('次回', ev.nextDate ? reiwa(ev.nextDate) : 'まだ決まっていません')}</table>${stamp}`,
+    account: () => `<h1>レクリエーション会計報告</h1>${org}<table>${tr('レク', ev.title)}${tr('日にち・場所', reiwa(ev.date) + '　' + ev.place)}${tr('人数', `メンバー${k.M.length}人（うち体験${k.M.filter(p => p.trial).length}人）　職員${k.S.length}人`)}</table><h3>レク費の計算</h3><table class="list"><tr><th>名前</th><th class="n">合計</th><th class="n">レク費・補助</th><th class="n">給食費など</th><th class="n">法人</th><th class="n">自己負担</th><th class="n">このあとの残り</th></tr>${k.rows.map(r => `<tr><td>${esc(r.p.name)}${r.p.trial ? '（体験）' : r.p.kind === 's' ? '（職員）' : ''}</td><td class="n">${r.total.toLocaleString()}</td><td class="n">${r.rec.toLocaleString()}</td><td class="n">${r.meal.toLocaleString()}</td><td class="n">${r.house.toLocaleString()}</td><td class="n">${r.own.toLocaleString()}${r.own && r.why ? `<br><small>${r.why}</small>` : ''}</td><td class="n">${r.after == null ? '－' : r.after.toLocaleString()}</td></tr>`).join('')}<tr><th>合計</th><th class="n">${k.rows.reduce((a, r) => a + r.total, 0).toLocaleString()}</th><th class="n">${(k.recM + k.recS).toLocaleString()}</th><th class="n">${k.meal.toLocaleString()}</th><th class="n">${k.house.toLocaleString()}</th><th class="n">${k.own.toLocaleString()}</th><th></th></tr></table>${k.rest.map(r => `<p>「${esc(r.c.name)}」の端数 ${yen(r.left)}</p>`).join('')}<h3>払った金額</h3><table class="list"><tr><th>内容</th><th class="n">金額</th></tr>${ev.receipts.map(r => `<tr><td>${esc(r.what)}</td><td class="n">${yen(num(r.amount))}</td></tr>`).join('')}<tr><th>合計</th><th class="n">${yen(k.paid)}</th></tr></table>${ev.receipts.length && k.gap ? `<p>計算した合計との差 ${yen(k.gap)}</p>` : ''}`,
+    cars: () => `<h1>配車表</h1><div class="o">${esc(ev.title)}　${jp(ev.date)}</div>${ev.cars.length ? cars('go', '行き') + cars('back', '帰り') : '<p>車は使いません</p>'}`,
+    order: () => `<h1>注文表</h1><div class="o">${esc(ev.title)}　${jp(ev.date)}　${fac}</div>${ev.costs.filter(c => c.kind === 'each').map(c => { const q = count(ev, c); return `<h3>${esc(c.name)}</h3><table class="list"><tr><th>メニュー</th><th class="n">金額</th><th class="n">数</th><th class="n">小計</th></tr>${q.map(o => `<tr><td>${esc(o.n)}</td><td class="n">${yen(num(o.p))}</td><td class="n">${o.q}</td><td class="n">${yen(num(o.p) * o.q)}</td></tr>`).join('')}<tr><th>合計</th><th></th><th class="n">${q.reduce((a, o) => a + o.q, 0)}</th><th class="n">${yen(q.reduce((a, o) => a + num(o.p) * o.q, 0))}</th></tr></table>`; }).join('')}`,
+    shiori: () => `<h1>${esc(ev.title)}</h1><div class="catch">${jp(ev.date)}　${esc(ev.place)}</div><table><tr><th>集合</th><td>${esc(ev.meet)}</td></tr><tr><th>終わり</th><td>${esc(ev.end)}</td></tr></table><h3>1日の流れ</h3><table class="list">${sorted(ev).map(r => `<tr><th style="width:34mm">${esc(r.t)}</th><td>${esc(r.what)}</td></tr>`).join('')}</table>${ev.cars.length ? cars('go', '乗る車（行き）') : ''}<p style="margin-top:8mm">こまったときは、${esc(names(ev.leads.map(person)) || '職員')}に声をかけてください。</p>`,
+  }[kind]();
+}
+function sheet(body, big) {
+  ui.paper = document.createElement('div'); ui.paper.id = 'paper';
+  ui.paper.innerHTML = `<div class="ctl">${btn('print', '印刷・PDFにする', 'main s')}${btn('closep', 'とじる')}</div><div class="sheet ${big ? 'big' : ''}">${body}</div>`; document.body.append(ui.paper);
+}
+const closePaper = () => { if (ui.paper) ui.paper.remove(); ui.paper = null; };
+
+/* ───────── 新しいレク ───────── */
+function modal(ym = '', from = '') {
+  const src = db.events.filter(e => e.fac === db.fac).sort((a, b) => (b.date || b.ym).localeCompare(a.date || a.ym)), s = evBy(from); if (s && s.fac !== db.fac) src.unshift(s);
+  $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">新しいレクをつくる</h2><label class="f">レクの名前<input id="n-t" value="${esc(s ? s.title : '')}" placeholder="例：お花見と外食"></label><label class="f">どの月？<input id="n-m" type="month" value="${ym || (s ? '' : today().slice(0, 7))}"></label><label class="f">日にち（決まっていれば）<input id="n-d" type="date"></label><label class="f">前のレクをもとにする<select id="n-f">${opt([['', 'まっさらからつくる'], ...src.map(e => [e.id, `${e.fac === db.fac ? '' : FACS[e.fac] + ' '}${jp(e.date)} ${e.title}`])], from)}</select></label><p class="sub">もとにすると、流れ・役割・持ちもの・費用の項目と、「次に生かすこと」を引きつぎます。参加する人は、毎回あらためて聞きます。</p><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('create', 'つくる', 'main s')}</div>${s ? '' : btn('create', '何をするかまだ決まっていない → アイデアから選ぶ', 'line s', 'data-tmp="1" style="white-space:normal"')}</div></div>`;
+  $('#n-t').focus();
+}
+function putFresh(ev, x) {
+  if (ev.tmp) { ev.title = x[0]; ev.tmp = false; } if (!ev.purpose) ev.purpose = x[4]; if (!ev.place && x[2] === '中') ev.place = FACS[ev.fac];
+  if (!ev.schedule.length) ev.schedule = x[5].map(w => ({ id: uid(), t: '', what: w, who: '' })); if (!ev.costs.length && x[3]) ev.costs = [{ id: uid(), ...NEW.costs(), name: '費用（めやす）', amount: x[3] }];
+  x[6].forEach(w => { if (!ev.items.some(i => i.what === w)) ev.items.push({ id: uid(), what: w, ok: false }); });
+}
+function inherit(ev, f) {
+  const c = JSON.parse(JSON.stringify(f)), same = f.fac === ev.fac, re = l => l.map(x => ({ ...x, id: uid() })); ['place', 'purpose', 'meet', 'depart', 'end', 'rain', ...(same ? ['cap', 'aid'] : [])].forEach(k => ev[k] = c[k]);
+  ev.schedule = re(c.schedule).map(r => same ? r : { ...r, who: '' }); ev.roles = re(c.roles).map(r => ({ ...r, who: '' })); ev.items = re(c.items).map(r => ({ ...r, ok: false })); ev.costs = re(c.costs).map(x => ({ ...x, picks: {}, amts: {} })); ev.fromId = f.id;
+}
+function quick() {
+  $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">終わったレクの報告</h2><p class="sub">計画を入れていなくても、ここから報告だけ書けます。</p><label class="f">レクの名前<input id="n-t" placeholder="例：お花見と外食"></label><label class="f">行った日<input id="n-d" type="date" value="${today()}" max="${today()}"></label><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('quickgo', '報告を書く', 'main s')}</div></div></div>`; $('#n-t').focus();
+}
+function quickgo() {
+  const title = $('#n-t').value.trim(), date = $('#n-d').value; if (!title) { toast('レクの名前を入れてください'); return; } if (!date || diff(date) > 0) { toast('行った日（今日まで）を入れてください'); return; }
+  const ev = blank(db.fac, { title, date, ym: date.slice(0, 7), fixed: true, roles: [], items: [], cap: 0, meet: '' }); db.events.push(ev); $('#over').innerHTML = ''; A.open({ id: ev.id, t: 'report' });
+}
+function create(d) {
+  const tmp = d && d.tmp, date = $('#n-d').value, ym = date ? date.slice(0, 7) : $('#n-m').value, f = evBy($('#n-f').value), title = $('#n-t').value.trim() || (tmp && ym ? `${Number(ym.slice(5))}月のレク（中身はこれから）` : '');
+  if (!tmp && !title) { toast('レクの名前を入れてください'); $('#n-t').focus(); return; } if (!ym) { toast('月か日にちを入れてください'); $('#n-m').focus(); return; }
+  const ev = blank(db.fac, { ...money0(db.fac), title, date, ym, tmp: !!tmp, tasks: makeTasks(date) });
+  if (f) inherit(ev, f); if (ui.freshI != null && FRESH[ui.freshI][0] === title) putFresh(ev, FRESH[ui.freshI]); ui.freshI = null;
+  db.events.push(ev); $('#over').innerHTML = ''; ui.view = 'ev'; ui.id = ev.id; ui.tab = 'plan'; ui.sel.clear(); ui.fy = fyOf(ym + '-01'); if (tmp) { A.ideas({ for: ev.id, ym }); return; } refresh(); scrollTo(0, 0);
+}
+
+/* ───────── 操作 ───────── */
+let tt; function toast(t, undo) { document.querySelectorAll('.toast').forEach(e => e.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.append(t); if (undo) { const b = document.createElement('button'); b.textContent = 'もとにもどす'; b.onclick = () => { undo(); d.remove(); refresh(); }; d.append(b); } document.body.append(d); clearTimeout(tt); tt = setTimeout(() => d.remove(), undo ? 8000 : 3500); }
+const NEW = { schedule: () => ({ t: '', what: '', who: '' }), tasks: () => ({ what: '', who: '', due: '', ok: false }), roles: () => ({ what: '', who: '' }), items: () => ({ what: '', ok: false }), receipts: () => ({ what: '', amount: 0 }), costs: () => ({ name: '', who: 'm', kind: 'same', amount: 0, from: 'rec', opts: [], picks: {}, amts: {} }) };
+const focusNew = path => setTimeout(() => { const e = document.querySelector(`[data-b="${path}"]`); if (e) e.focus(); }, 30);
+const A = {
+  logout() { srvFlush().then(() => window.SoukeikaiGate && window.SoukeikaiGate.logout(), () => toast('まだ保存できていないものがあります。少し待ってから、もう一度押してください')); },
+  putdoc(d) { putDoc(cur(), d.k); },
+  roster() { const l = newStaff(); l.forEach(n => db.people.push(newP('s', n))); refresh(); toast(`職員を${l.length}人入れました`); },
+  many() { $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">メンバーをまとめて入れる</h2><label class="f">1行に1人ずつ。表からコピーして貼ってもだいじょうぶです<textarea id="n-many" style="min-height:220px"></textarea></label><p class="sub">今年度のはじめからいる人として入ります。途中で入所した人は、あとで「積立は何月分から」を直してください。</p><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('manygo', '入れる', 'main s')}</div></div></div>`; $('#n-many').focus(); },
+  manygo() { const has = new Set(listOf(db.fac, 'm').map(p => p.name)), l = [...new Set($('#n-many').value.split(/[\n\t]/).map(x => x.trim()).filter(Boolean))].filter(n => !has.has(n)); if (!l.length) { toast('新しく入れる名前がありません'); return; } l.forEach(n => db.people.push(newP('m', n))); $('#over').innerHTML = ''; refresh(); toast(`メンバーを${l.length}人入れました`); },
+  ideas(d) { ui.ideaFor = d.for || ''; ui.ideaYm = d.ym || nowYm(); ui.view = 'ideas'; refresh(); scrollTo(0, 0); },
+  fresh(d) {
+    const x = FRESH[d.i], ev = db.events.find(e => e.id === ui.ideaFor); if (!ev) { modal(ui.ideaYm); $('#n-t').value = x[0]; ui.freshI = Number(d.i); return; } putFresh(ev, x); A.open({ id: ev.id, t: 'plan' }); toast(`「${x[0]}」を取り入れました。時刻と行き先を入れてください`); },
+  fw(d) { ui.fw = d.v; ui.fn = 0; refresh(); }, fb(d) { ui.fb = Number(d.v); ui.fn = 0; refresh(); }, more() { ui.fn = (ui.fn || 0) + 3; refresh(); },
+  guide() { db.guideOff = !db.guideOff; if (SERVER) localStorage.setItem('rec-guide', db.guideOff ? 'off' : 'on'); refresh(); }, allsteps() { ui.steps = !ui.steps; refresh(); },
+  gostep(d) { ui.tab = d.t; refresh(); setTimeout(() => { const e = document.querySelector(d.sel); if (!e) return; const y = e.getBoundingClientRect().top + scrollY - 130; scrollTo({ top: Math.max(0, y) }); e.classList.add('hit'); if (e.matches('input, textarea, select')) e.focus({ preventScroll: true }); }, 40); },
+  usepur(d) { cur().purpose = d.t; refresh(); }, nocar() { cur().noCar = true; refresh(); },
+  usesch(d) { const ev = cur(), f = evBy(d.id); ev.schedule = f.schedule.map(r => ({ ...r, id: uid(), who: '' })); A.gostep({ t: 'plan', sel: '#s-sch' }); },
+  adopt(d) { const ev = db.events.find(e => e.id === ui.ideaFor), f = evBy(d.id), t = blank(ev.fac, {}); inherit(t, f); if (ev.tmp) { ev.title = f.title; ev.tmp = false; } ['place', 'purpose', 'rain', 'end'].forEach(k => { if (!ev[k]) ev[k] = t[k]; }); ['schedule', 'costs'].forEach(k => { if (!ev[k].length) ev[k] = t[k]; }); A.open({ id: ev.id, t: 'plan' }); toast(`「${f.title}」から取り入れました`); },
+  loop(d) { const ev = cur(), x = learned(ev).find(x => x.k === d.key), was = ev.loop[d.key], i = ev.tasks.findIndex(t => t.lk === d.key); if (was && was.st === d.k) delete ev.loop[d.key]; else ev.loop[d.key] = { st: d.k, tx: x.tx, ok: '' }; const on = (ev.loop[d.key] || {}).st === 'do'; if (on && i < 0) ev.tasks.unshift({ id: uid(), what: x.tx, who: '', due: ev.date ? addDays(ev.date, -7) : '', off: -7, ok: false, lk: d.key }); if (!on && i >= 0) ev.tasks.splice(i, 1); refresh(); if (on) toast('「準備」のやることにも入れました'); },
+  loopok(d) { const x = cur().loop[d.key]; x.ok = x.ok === d.k ? '' : d.k; refresh(); },
+  nolearn() { const ev = cur(); ev.noLearn = !ev.noLearn; refresh(); },
+  addtrial() { const n = $('#trial').value.trim(); if (!n) { toast('体験の人の名前を入れてください'); return; } const p = { id: uid(), fac: db.fac, kind: 'm', name: n, on: true, from: '', to: '', trial: true, carry: {} }; db.people.push(p); cur().part[p.id] = 'go'; refresh(); toast(`${n}さんを足しました。費用は、はじめは自費です`); },
+  feetab(d) { ui.fee = d.k; refresh(); },
+  settle(d) { const p = db.people.find(x => x.id === d.id), fy = ui.fy, x = settleRow(p); p.settle = { ...p.settle, [fy]: { date: today(), amt: x.left } }; refresh(); toast(`${p.name}さんを精算ずみにしました`, () => { delete p.settle[fy]; refresh(); }); },
+  unsettle(d) { const p = db.people.find(x => x.id === d.id); delete p.settle[ui.fy]; refresh(); }, who(d) { ui.who = d.id; ui.fee = 'each'; refresh(); scrollTo(0, 0); }, csv,
+  nav(d) { ui.who = ''; ui.view = d.k; ui.sel.clear(); refresh(); scrollTo(0, 0); },
+  fac(d) { db.fac = d.k; if (SERVER) localStorage.setItem('rec-fac', d.k); ui.who = ''; ui.ideaFor = ''; ui.sel.clear(); if (ui.view === 'ev') ui.view = 'home'; refresh(); },
+  fy(d) { ui.fy += Number(d.n); refresh(); },
+  open(d) { const e = db.events.find(x => x.id === d.id), s = status(e); ui.view = 'ev'; ui.id = d.id; ui.vtx = ''; ui.leg = 'go'; ui.sel.clear(); db.fac = e.fac; ui.part = ''; ui.tab = d.t || { plan: 'plan', prep: 'prep', day: 'day', report: 'report', acct: 'report', done: 'report', off: 'report' }[s]; refresh(); scrollTo(0, 0); },
+  tab(d) { ui.tab = d.k; ui.steps = false; ui.sel.clear(); refresh(); },
+  new(d) { modal(d.ym); }, copy(d) { modal(ui.view === 'ideas' ? ui.ideaYm : '', d.id); }, create, closem(d, el, e) { if (el.classList.contains('modal') && e.target !== el) return; $('#over').innerHTML = ''; },
+  lead(d) { const ev = cur(), i = ev.leads.indexOf(d.id); if (i < 0) { ev.leads.push(d.id); if (!ev.reporter) ev.reporter = d.id; ev.staff[d.id] = 'go'; } else ev.leads.splice(i, 1); refresh(); },
+  part(d) { const ev = cur(), n = { go: 'no', no: '' }[ev.part[d.id]]; if (n === undefined) ev.part[d.id] = 'go'; else if (n) ev.part[d.id] = n; else delete ev.part[d.id]; delete ev.absent[d.id]; refresh(); },
+  allgo() { const ev = cur(); listOf(ev.fac, 'm').forEach(p => { if (!p.trial && !ev.part[p.id]) ev.part[p.id] = 'go'; }); refresh(); },
+  staff(d) { const ev = cur(); if (ev.staff[d.id]) { delete ev.staff[d.id]; ev.cars.forEach(c => { if (c.driver === d.id) c.driver = ''; }); } else ev.staff[d.id] = 'go'; delete ev.absent[d.id]; refresh(); },
+  fix() { const ev = cur(); ev.fixed = !ev.fixed; if (ev.fixed) { ui.tab = 'prep'; scrollTo(0, 0); } refresh(); if (ev.fixed && ev.date) putDoc(ev, 'plan'); },
+  add(d) { const ev = cur(), l = ev[d.l]; l.push({ id: uid(), ...NEW[d.l]() }); refresh(); focusNew(`${d.l}.${l.length - 1}.${{ schedule: 't', costs: 'name' }[d.l] || 'what'}`); },
+  mktask() { const ev = cur(); ev.tasks = makeTasks(ev.date); refresh(); },
+  rm(d) { const l = cur()[d.l], i = l.findIndex(x => x.id === d.id), [x] = l.splice(i, 1); refresh(); toast('消しました', () => l.splice(i, 0, x)); },
+  delev() { const ev = cur(), i = db.events.indexOf(ev); db.events.splice(i, 1); ui.view = 'home'; refresh(); toast(`「${ev.title}」を消しました`, () => db.events.splice(i, 0, ev)); },
+  leg(d) { ui.leg = d.k; ui.sel.clear(); refresh(); },
+  pick(d) { ui.sel.has(d.id) ? ui.sel.delete(d.id) : ui.sel.add(d.id); refresh(); },
+  addcar(d) { cur().noCar = false; cur().cars.push({ id: uid(), car: d.id, driver: '', go: [], back: [] }); refresh(); },
+  seat(d) { const c = cur().cars.find(x => x.id === d.c); ui.sel.forEach(id => { if (!c[ui.leg].includes(id)) c[ui.leg].push(id); }); ui.sel.clear(); refresh(); },
+  unseat(d) { const c = cur().cars.find(x => x.id === d.c); c[ui.leg] = c[ui.leg].filter(x => x !== d.id); refresh(); },
+  same() { cur().cars.forEach(c => c.back = [...c.go]); ui.sel.clear(); refresh(); },
+  addopt(d) { const ev = cur(), i = ev.costs.findIndex(x => x.id === d.c), o = ev.costs[i].opts; o.push({ id: uid(), n: '', p: 0 }); refresh(); focusNew(`costs.${i}.opts.${o.length - 1}.n`); },
+  rmopt(d) { const c = cur().costs.find(x => x.id === d.c), i = c.opts.findIndex(o => o.id === d.id), [o] = c.opts.splice(i, 1); refresh(); toast('消しました', () => c.opts.splice(i, 0, o)); },
+  roll(d) { const r = cur().roll[ui.leg]; r[d.id] ? delete r[d.id] : r[d.id] = 1; refresh(); },
+  present(d) { delete cur().absent[d.id]; refresh(); },
+  voice(d) { const t = $('#vtx').value.trim(); if (!t) { toast('ひとことを書いてから押してください'); return; } cur().voices.push({ id: uid(), k: d.k, tx: t }); ui.vtx = ''; refresh(); },
+  done() {
+    const ev = cur(); if (ev.done) { ev.done = false; ev.doneAt = ''; refresh(); return; }
+    if ((ui.vtx || '').trim()) { ev.voices.push({ id: uid(), k: 'm', tx: ui.vtx.trim() }); ui.vtx = ''; refresh(); }   // 書きかけの感想を落とさない
+    const m = repMiss(ev); if (m.length) { toast('あと少し：' + m.join('、')); return; } if (diff(ev.date) > 0) { toast('当日になると報告を出せます'); return; }
+    ev.done = true; ev.doneAt = today(); ev.sum = sumOf(ev); let t = '報告を出しました。おつかれさまでした';
+    if (ev.nextDate && ev.nextDate > ev.date && !db.events.some(e => e.fac === ev.fac && e.date === ev.nextDate)) { const n = blank(ev.fac, { ...money0(ev.fac), title: ev.title, date: ev.nextDate, ym: ev.nextDate.slice(0, 7), tasks: makeTasks(ev.nextDate) }); inherit(n, ev); db.events.push(n); t = `報告を出しました。${jp(ev.nextDate)}の予定もつくりました`; }
+    refresh(); toast(t); scrollTo(0, 0); putDoc(ev, 'report');
+  },
+  acct() { const ev = cur(), k = calc(ev); if (!ev.acct && !ev.receipts.length) { toast('レシートの金額を入れてください'); return; } if (!ev.acct) ev.lock = Object.fromEntries(k.rows.map(r => [r.p.id, r.rec])); else ev.lock = null; ev.acct = !ev.acct; refresh(); if (ev.acct) toast(k.gap ? `差額${yen(k.gap)}のまま会計を終えました` : '会計を終えました'); if (ev.acct) { ev.sum = sumOf(ev); putDoc(ev, 'account'); } },
+  skip() { const ev = cur(); ev.off = !ev.off; refresh(); },
+  came(d) { const ev = cur(), p = person(d.id), m = p.kind === 'm' ? ev.part : ev.staff; if (isGo(ev, d.id)) { if (p.kind === 'm') m[d.id] = 'no'; else delete m[d.id]; } else m[d.id] = 'go'; delete ev.absent[d.id]; refresh(); },
+  partopen() { ui.part = cur().id; refresh(); },
+  draft() { const ev = cur(); ev.story = `${ev.place ? ev.place + 'で' : ''}「${ev.title}」を行った。\n` + sorted(ev).map(r => '・' + r.what).join('\n') + '\n'; refresh(); focusNew('story'); },
+  quick, quickgo,
+  paper(d) { paper(d.k); }, print() { print(); }, closep: closePaper,
+  addp(d) { db.people.push({ id: uid(), fac: db.fac, kind: d.k, name: '', on: true, from: d.k === 'm' ? nowYm() : '', to: '', trial: false, carry: {} }); refresh(); focusNew(`@people.${db.people.length - 1}.name`); },
+  addc() { db.cars.push({ id: uid(), fac: db.fac, name: '', seats: 5, on: true }); refresh(); focusNew(`@cars.${db.cars.length - 1}.name`); },
+  off(d) { const x = db[d.l].find(x => x.id === d.id); x.on = false; if (d.l === 'people' && !x.to) x.to = nowYm(); refresh(); }, on(d) { const x = db[d.l].find(x => x.id === d.id); x.on = true; if (d.l === 'people') x.to = ''; refresh(); },
+  reset() { const old = db; db = seed(); ui.view = 'home'; refresh(); toast('見本のデータにもどしました', () => { db = old; }); },
+};
+addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.matches('select, input')) return; const f = A[el.dataset.a]; if (f) f(el.dataset, el, e); });
+function put(el) {
+  const at = el.dataset.b, g = at[0] === '@', ks = (g ? at.slice(1) : at).split('.'); let o = g ? db : cur(); if (!o) return; const last = ks.pop(); for (const k of ks) { o = o[k]; if (!o) return; }
+  o[last] = el.type === 'checkbox' ? el.checked : el.dataset.n ? num(el.value) : el.value;
+}
+addEventListener('input', e => { const el = e.target; if (el.id === 'vtx') ui.vtx = el.value; if (el.dataset.b && el.type !== 'date') { put(el); save(); } });
+addEventListener('change', e => {
+  const el = e.target, ev = cur(), d = el.dataset;
+  if (d.b) { put(el); const tr = d.b.match(/^@people\.(\d+)\.trial$/); if (tr) { const p = db.people[tr[1]]; if (!p.trial) { p.from = p.from || nowYm(); db.events.forEach(e => { if (e.part[p.id] && !e.pay[p.id] && evYm(e) < p.from) e.pay[p.id] = 'self'; }); toast(`${p.name}さんの積立を、${Number(p.from.slice(5))}月から始めます`); } } if (d.b === 'title' && ev) ev.tmp = false; if (d.b === 'date' && ev) { if (ev.date) { ev.ym = ev.date.slice(0, 7); ev.tasks.forEach(t => { if (t.off != null && !t.ok) t.due = addDays(ev.date, t.off); }); } } if (/^tasks\.\d+\.due$/.test(d.b)) delete ev.tasks[d.b.split('.')[1]].off; refresh(); }
+  else if (d.a === 'facsel') A.fac({ k: el.value });
+  else if (d.a === 'pay') { ev.pay[d.id] = el.value; refresh(); }
+  else if (d.a === 'choose') { const c = ev.costs.find(x => x.id === d.c); el.value ? c.picks[d.id] = el.value : delete c.picks[d.id]; refresh(); }
+  else if (d.a === 'absent' && el.value) { ev.absent[el.value] = 1; delete ev.roll.go[el.value]; delete ev.roll.back[el.value]; refresh(); }
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (ui.paper) closePaper(); else $('#over').innerHTML = ''; } });
+
+if (SERVER) { if (TEST) window.__start = srvStart; else srvStart(); } else { db = load(); save(); render(); }
+</script>
+</body>
+</html>
