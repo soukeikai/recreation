@@ -260,7 +260,7 @@ const SET0 = () => Object.fromEntries(Object.keys(FACS).map(f => [f, { month: ['
 const money0 = fac => ({ cap: num(db.set[fac].month) ? 1500 : 0, aid: num(db.set[fac].staff) });
 const MY = () => SERVER && srv.user ? srv.user.facs : Object.keys(FACS);
 const allEv = () => db.events.concat(db.ideas || []), evBy = id => allEv().find(e => e.id === id);
-const sumOf = ev => { const l = calc(ev).rows.filter(r => r.p.kind === 'm'); return { n: l.length, avg: l.length ? Math.round(l.reduce((a, r) => a + r.total, 0) / l.length) : 0 }; };
+const sumOf = ev => { if (ev.past) return ev.sum || { n: 0, avg: 0 }; const l = calc(ev).rows.filter(r => r.p.kind === 'm'); return { n: l.length, avg: l.length ? Math.round(l.reduce((a, r) => a + r.total, 0) / l.length) : 0 }; };
 
 /* ───────── 受付係とのやりとり ─────────
    直したら、変わった粒だけを1.5秒ほどまとめて送る。30秒ごとに、ほかの人の変更を受け取る。
@@ -378,7 +378,7 @@ const counted = (p, ym) => !p.trial && (!p.from || p.from <= ym) && (!p.to || p.
 const savedTo = (p, fy, ym) => num(p.carry && p.carry[fy]) + fyMonths(fy).filter(m => m <= ym && counted(p, m)).length * num(db.set[p.fac].month);
 function ledger(fac, fy) {
   const key = fac + fy; if (LC[key]) return LC[key];
-  const used = {}, res = {}, set = db.set[fac], evs = db.events.filter(e => e.fac === fac && !e.off && evFy(e) === fy).sort((a, b) => (a.date || a.ym + '-99').localeCompare(b.date || b.ym + '-99') || a.id.localeCompare(b.id));
+  const used = {}, res = {}, set = db.set[fac], evs = db.events.filter(e => e.fac === fac && !e.off && !e.past && evFy(e) === fy).sort((a, b) => (a.date || a.ym + '-99').localeCompare(b.date || b.ym + '-99') || a.id.localeCompare(b.id));
   evs.forEach(e => { const k = calcWith(e, p => (p.kind === 's' ? num(set.staff) : savedTo(p, fy, evYm(e))) - (used[p.id] || 0)); k.rows.forEach(r => used[r.p.id] = (used[r.p.id] || 0) + r.rec); res[e.id] = k; });
   return LC[key] = { evs, res };
 }
@@ -514,7 +514,7 @@ const btn = (a, t, c = 'line s', x = '') => `<button type="button" class="btn ${
 const inp = (path, v, x = '') => `<input data-b="${path}" value="${esc(v)}" ${x}>`;
 const yenIn = (path, v, label) => `<span class="yen"><input data-b="${path}" data-n="1" inputmode="numeric" value="${v === '' ? '' : num(v)}" aria-label="${esc(label)}"></span>`;
 const opt = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
-const badge = ev => `<span class="st ${status(ev)}">${STN[status(ev)]}</span>`;
+const badge = ev => ev.past ? '<span class="st plan">過去の記録</span>' : `<span class="st ${status(ev)}">${STN[status(ev)]}</span>`;
 const del = (list, id, label) => `<button type="button" class="x" data-a="rm" data-l="${list}" data-id="${id}" aria-label="${esc(label)}を消す">×</button>`;
 
 function render() {
@@ -546,7 +546,7 @@ function vHome() {
   const ms = fyMonths(ui.fy), nowYm = today().slice(0, 7);
   return late.map(card).join('') + (up ? card(up) : `<div class="note info" style="margin-top:20px">次のレクの日にちが、まだ入っていません。</div>`) + acct.map(e => `<div class="note warn bar">「${esc(e.title)}」の会計がまだです ${btn('open', '会計をする', 'line s', `data-id="${e.id}" data-t="report"`)}</div>`).join('') + `<h2>1年の流れ${yearNav()}</h2><div class="box year">${ms.map(ym => {
     const l = mine.filter(e => e.ym === ym).sort((a, b) => (a.date || '9').localeCompare(b.date || '9')), m = `<span class="m num">${Number(ym.slice(5))}<small>月</small></span>`, now = ym === nowYm ? 'now' : '';
-    return l.map(e => `<button type="button" class="${now}" data-a="open" data-id="${e.id}">${m}<span><span class="t">${esc(e.title)}</span><br><span class="d">${[jp(e.date), e.place, e.leads.length ? '担当 ' + names(e.leads.map(person)) : ''].filter(Boolean).map(esc).join('　')}</span></span>${badge(e)}</button>`).join('') || `<div class="${now}">${m}<span class="none">まだありません</span><span><button type="button" class="text" data-a="ideas" data-ym="${ym}">アイデア</button>　<button type="button" class="text" data-a="new" data-ym="${ym}">予定を入れる</button></span></div>`;
+    return l.map(e => `<button type="button" class="${now}" data-a="open" data-id="${e.id}">${m}<span><span class="t">${esc(e.title)}</span><br><span class="d">${[e.past && !e.date ? '日にちの記録なし' : jp(e.date), e.place, e.leads.length ? '担当 ' + names(e.leads.map(person)) : ''].filter(Boolean).map(esc).join('　')}</span></span>${badge(e)}</button>`).join('') || `<div class="${now}">${m}<span class="none">まだありません</span><span><button type="button" class="text" data-a="ideas" data-ym="${ym}">アイデア</button>　<button type="button" class="text" data-a="new" data-ym="${ym}">予定を入れる</button></span></div>`;
   }).join('')}</div><div class="bar">${btn('new', '新しいレクをつくる', 'main')}${btn('ideas', 'アイデアを見る', 'line')}${btn('quick', '終わったレクの報告だけ書く', 'line')}</div>`;
 }
 
@@ -564,21 +564,33 @@ function vFresh(mo) {
 function vIdeas() {
   const ym = ui.ideaYm, mo = Number(ym.slice(5)), for_ = db.events.find(e => e.id === ui.ideaFor), all = allEv().filter(e => e.done && !e.off && e.date && e.id !== ui.ideaFor).sort((a, b) => b.date.localeCompare(a.date)), seen = new Set(), take = l => l.filter(e => !seen.has(e.id) && seen.add(e.id));
   const near = e => { const d = Math.abs(Number(e.date.slice(5, 7)) - mo); return Math.min(d, 12 - d) <= 1; };
-  const mine = take(all.filter(e => e.fac === db.fac).slice(0, 2)), last = take(all.filter(e => near(e) && evFy(e) < fyOf(ym + '-01'))), oth = take(all.filter(e => e.fac !== db.fac).slice(0, 6));
+  const mine = take(all.filter(e => e.fac === db.fac).slice(0, 2)), own = e => e.fac === db.fac, nearL = take(all.filter(e => near(e) && evFy(e) < fyOf(ym + '-01')).sort((a, b) => own(b) - own(a))), othL = take(all.filter(e => !own(e))), lim = ui.im ? 999 : 6, last = nearL.slice(0, lim), oth = othL.slice(0, lim), rest = nearL.length + othL.length - last.length - oth.length;
   const sec = (t, l, f) => `<h2>${t}</h2>${l.length ? `<div class="cars">${l.map((e, i) => ideaCard(e, f(e, i))).join('')}</div>` : '<div class="box empty">まだありません</div>'}`;
   return `<button type="button" class="text back" data-a="${for_ ? 'open' : 'nav'}" ${for_ ? `data-id="${for_.id}" data-t="plan"` : 'data-k="home"'}>← ${for_ ? '計画へもどる' : '一覧へ'}</button><h1>${mo}月のレクのアイデア</h1><p class="sub">${for_ ? `「${esc(for_.title)}」に取り入れると、まだ空いているところだけに入ります。` : '報告がたまるほど、ここが育ちます。'}</p>
-  ${vFresh(mo)}${sec('前の年の同じころ', last, () => '同じころ')}${sec(FACS[db.fac] + 'の前回・前々回', mine, (e, i) => i ? '前々回' : '前回')}${sec('ほかの事業所では', oth, () => 'ほかの事業所')}`;
+  ${vFresh(mo)}${sec('前の年の同じころ', last, () => '同じころ')}${sec(FACS[db.fac] + 'の前回・前々回', mine, (e, i) => i ? '前々回' : '前回')}${sec('ほかの事業所では', oth, () => 'ほかの事業所')}${rest ? `<div class="bar">${btn('ideasall', `残りの${rest}件も見る`)}</div>` : ''}`;
 }
 
 // 3事業所の報告をまとめて見る。「まだ」は報告を出すまで消えない
 function vReps() {
-  const L = lates(), R = db.events.filter(e => e.done && !e.off).sort((a, b) => b.date.localeCompare(a.date)), yr = db.events.filter(e => !e.off && (gone(e) || e.done) && fyOf(e.date || e.ym + '-01') === fyOf(today()));
+  const L = lates(), R = db.events.filter(e => e.done && !e.off && !e.past).sort((a, b) => b.date.localeCompare(a.date)), yr = db.events.filter(e => !e.off && !e.past && (gone(e) || e.done) && fyOf(e.date || e.ym + '-01') === fyOf(today()));
   return `<h2 style="margin-top:24px">報告がまだのレク<small>${L.length}件${MY().length > 1 ? '・' + (MY().length === 7 ? '全部の事業所' : MY().map(k => FACS[k]).join('と')) : ''}</small></h2>${L.length ? `<div class="box year">${L.map(e => `<button type="button" data-a="open" data-id="${e.id}" data-t="report" style="grid-template-columns:1fr auto"><span><span class="t">${esc(e.title)}</span><br><span class="d">${FACS[e.fac]}　${jp(e.date)}　報告する人：${esc(e.reporter ? person(e.reporter).name : 'まだ')}</span></span><span class="st report">${lateDays(e) == null ? '日にちなし' : lateDays(e) + '日たちました'}</span></button>`).join('')}</div>` : '<div class="note ok">報告は、ぜんぶそろっています</div>'}
   <h2>今年度の報告</h2><div class="box sum num">${MY().map(k => [k, FACS[k]]).map(([k, t]) => { const a = yr.filter(e => e.fac === k); return `<div>${t}<b>${a.filter(e => e.done).length}／${a.length}件</b></div>`; }).join('')}</div>
   <h2>届いた報告</h2>${R.map(e => `<article class="box pad" style="margin-bottom:12px"><div class="sub">${FACS[e.fac]}　${jp(e.date)}　メンバー${goM(e).length}人・職員${goS(e).length}人${e.guests ? '・' + esc(e.guests) : ''}</div><button type="button" class="text" style="font-size:17px;padding:2px 0" data-a="open" data-id="${e.id}" data-t="report">${esc(e.title)}</button><p style="white-space:pre-wrap">${esc(e.story)}</p>${e.voices.filter(v => v.k === 'm').map(v => `<p class="sub">「${esc(v.tx)}」</p>`).join('')}</article>`).join('') || '<div class="box empty">まだありません</div>'}`;
 }
 
+// アプリを使う前のレクの記録。フォルダに残っている書類からまとめたもの（名前は入れていない）
+function vPast(ev) {
+  const p = ev.past, d = ev.date ? `${parse(ev.date).getFullYear()}年${jp(ev.date)}` : `${ev.ym.slice(0, 4)}年${ymJ(ev.ym)}（日にちは記録にありません）`, no = '<span class="sub">記録にありません</span>', para = t => t ? lines(t).map(x => esc(x)).join('<br>') : no;
+  const row = (t, v) => `<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="sub">${t}</div><div>${v}</div></div>`;
+  return `<button type="button" class="text back" data-a="nav" data-k="home">← 一覧へ</button>
+  <div class="head"><div class="g">${badge(ev)}<h1>${esc(ev.title)}</h1><div class="sub">${d}${ev.place ? '　' + esc(ev.place) : ''}</div></div>${btn('copy', 'これをもとに次をつくる', 'main s', `data-id="${ev.id}"`)}</div>
+  <div class="note info" style="margin-top:14px">アプリを使う前の${esc(p.kind)}から、まとめたものです。くわしい内容や写真は、元の書類で見られます。${p.src ? `　<a href="https://drive.google.com/drive/folders/${esc(p.src)}" target="_blank" rel="noopener">元のフォルダをひらく</a>` : ''}</div>
+  <h2>ふり返り</h2><div class="box pad">${row('よかったこと', para(ev.good))}${row('次に生かすこと', para(ev.nextTime))}</div>
+  <h2>1日の流れ</h2><div class="box pad">${ev.schedule.length ? ev.schedule.map(x => `<div style="display:grid;grid-template-columns:4em 1fr;padding:6px 0"><span class="num">${esc(x.t)}</span><span>${esc(x.what)}</span></div>`).join('') : no}</div>
+  <h2>人数とお金</h2><div class="box pad">${ev.purpose ? row('目的', esc(ev.purpose)) : ''}${row('人数', [p.m != null ? `メンバー${p.m}人` : '', p.s != null ? `職員${p.s}人` : '', esc(ev.guests)].filter(Boolean).join('・') || no)}${row('1人あたり', ev.sum && ev.sum.avg ? `約${yen(ev.sum.avg)}${ev.costs.length > 1 ? `<div class="sub">${ev.costs.map(c => `${esc(c.name)} ${yen(c.amount)}`).join('・')}</div>` : ''}` : no)}${p.total ? row('かかったお金の合計', yen(p.total)) : ''}${p.memo ? row('ひとこと', esc(p.memo)) : ''}</div>`;
+}
 function vEvent(ev) {
+  if (ev.past) return vPast(ev);
   const T = [['plan', '計画'], ['prep', '準備'], ['money', 'お金'], ['day', '当日'], ['report', '報告']], miss = ['plan', 'prep', 'day'].includes(status(ev)) ? missing(ev) : [];
   return `<button type="button" class="text back" data-a="nav" data-k="home">← 一覧へ</button>
   <div class="head"><div class="g">${badge(ev)}<h1>${esc(ev.title || '名前のないレク')}</h1><div class="sub">${jp(ev.date)}${ev.place ? '　' + esc(ev.place) : ''}　メンバー${goM(ev).length}人・職員${goS(ev).length}人</div></div>
@@ -775,7 +787,7 @@ const closePaper = () => { if (ui.paper) ui.paper.remove(); ui.paper = null; };
 /* ───────── 新しいレク ───────── */
 function modal(ym = '', from = '') {
   const src = db.events.filter(e => e.fac === db.fac).sort((a, b) => (b.date || b.ym).localeCompare(a.date || a.ym)), s = evBy(from); if (s && s.fac !== db.fac) src.unshift(s);
-  $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">新しいレクをつくる</h2><label class="f">レクの名前<input id="n-t" value="${esc(s ? s.title : '')}" placeholder="例：お花見と外食"></label><label class="f">どの月？<input id="n-m" type="month" value="${ym || (s ? '' : today().slice(0, 7))}"></label><label class="f">日にち（決まっていれば）<input id="n-d" type="date"></label><label class="f">前のレクをもとにする<select id="n-f">${opt([['', 'まっさらからつくる'], ...src.map(e => [e.id, `${e.fac === db.fac ? '' : FACS[e.fac] + ' '}${jp(e.date)} ${e.title}`])], from)}</select></label><p class="sub">もとにすると、流れ・役割・持ちもの・費用の項目と、「次に生かすこと」を引きつぎます。参加する人は、毎回あらためて聞きます。</p><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('create', 'つくる', 'main s')}</div>${s ? '' : btn('create', '何をするかまだ決まっていない → アイデアから選ぶ', 'line s', 'data-tmp="1" style="white-space:normal"')}</div></div>`;
+  $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">新しいレクをつくる</h2><label class="f">レクの名前<input id="n-t" value="${esc(s ? s.title : '')}" placeholder="例：お花見と外食"></label><label class="f">どの月？<input id="n-m" type="month" value="${ym || (s ? '' : today().slice(0, 7))}"></label><label class="f">日にち（決まっていれば）<input id="n-d" type="date"></label><label class="f">前のレクをもとにする<select id="n-f">${opt([['', 'まっさらからつくる'], ...src.map(e => [e.id, `${e.fac === db.fac ? '' : FACS[e.fac] + ' '}${e.date ? (e.date.slice(0, 4) === today().slice(0, 4) ? '' : e.date.slice(0, 4) + '年') + jp(e.date) : e.ym.slice(0, 4) + '年' + ymJ(e.ym)} ${e.title}`])], from)}</select></label><p class="sub">もとにすると、流れ・役割・持ちもの・費用の項目と、「次に生かすこと」を引きつぎます。参加する人は、毎回あらためて聞きます。</p><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('create', 'つくる', 'main s')}</div>${s ? '' : btn('create', '何をするかまだ決まっていない → アイデアから選ぶ', 'line s', 'data-tmp="1" style="white-space:normal"')}</div></div>`;
   $('#n-t').focus();
 }
 function putFresh(ev, x) {
@@ -784,8 +796,8 @@ function putFresh(ev, x) {
   x[6].forEach(w => { if (!ev.items.some(i => i.what === w)) ev.items.push({ id: uid(), what: w, ok: false }); });
 }
 function inherit(ev, f) {
-  const c = JSON.parse(JSON.stringify(f)), same = f.fac === ev.fac, re = l => l.map(x => ({ ...x, id: uid() })); ['place', 'purpose', 'meet', 'depart', 'end', 'rain', ...(same ? ['cap', 'aid'] : [])].forEach(k => ev[k] = c[k]);
-  ev.schedule = re(c.schedule).map(r => same ? r : { ...r, who: '' }); ev.roles = re(c.roles).map(r => ({ ...r, who: '' })); ev.items = re(c.items).map(r => ({ ...r, ok: false })); ev.costs = re(c.costs).map(x => ({ ...x, picks: {}, amts: {} })); ev.fromId = f.id;
+  const c = JSON.parse(JSON.stringify(f)), same = f.fac === ev.fac, re = l => l.map(x => ({ ...x, id: uid() })); ['place', 'purpose', 'meet', 'depart', 'end', 'rain', ...(same ? ['cap', 'aid'] : [])].forEach(k => { if (!f.past || !['meet', 'depart', 'end', 'cap', 'aid'].includes(k)) ev[k] = c[k]; });
+  ev.schedule = re(c.schedule).map(r => same ? r : { ...r, who: '' }); if (!f.past) { ev.roles = re(c.roles).map(r => ({ ...r, who: '' })); ev.items = re(c.items).map(r => ({ ...r, ok: false })); } ev.costs = re(c.costs).map(x => ({ ...x, picks: {}, amts: {} })); ev.fromId = f.id;
 }
 function quick() {
   $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">終わったレクの報告</h2><p class="sub">計画を入れていなくても、ここから報告だけ書けます。</p><label class="f">レクの名前<input id="n-t" placeholder="例：お花見と外食"></label><label class="f">行った日<input id="n-d" type="date" value="${today()}" max="${today()}"></label><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('quickgo', '報告を書く', 'main s')}</div></div></div>`; $('#n-t').focus();
@@ -812,7 +824,7 @@ const A = {
   roster() { const l = newStaff(); l.forEach(n => db.people.push(newP('s', n))); refresh(); toast(`職員を${l.length}人入れました`); },
   many() { $('#over').innerHTML = `<div class="modal" data-a="closem"><div role="dialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt" style="margin:0">メンバーをまとめて入れる</h2><label class="f">1行に1人ずつ。表からコピーして貼ってもだいじょうぶです<textarea id="n-many" style="min-height:220px"></textarea></label><p class="sub">今年度のはじめからいる人として入ります。途中で入所した人は、あとで「積立は何月分から」を直してください。</p><div class="bar" style="margin:0;justify-content:flex-end">${btn('closem', 'やめる')}${btn('manygo', '入れる', 'main s')}</div></div></div>`; $('#n-many').focus(); },
   manygo() { const has = new Set(listOf(db.fac, 'm').map(p => p.name)), l = [...new Set($('#n-many').value.split(/[\n\t]/).map(x => x.trim()).filter(Boolean))].filter(n => !has.has(n)); if (!l.length) { toast('新しく入れる名前がありません'); return; } l.forEach(n => db.people.push(newP('m', n))); $('#over').innerHTML = ''; refresh(); toast(`メンバーを${l.length}人入れました`); },
-  ideas(d) { ui.ideaFor = d.for || ''; ui.ideaYm = d.ym || nowYm(); ui.view = 'ideas'; refresh(); scrollTo(0, 0); },
+  ideas(d) { ui.ideaFor = d.for || ''; ui.ideaYm = d.ym || nowYm(); ui.im = false; ui.view = 'ideas'; refresh(); scrollTo(0, 0); }, ideasall() { ui.im = true; refresh(); },
   fresh(d) {
     const x = FRESH[d.i], ev = db.events.find(e => e.id === ui.ideaFor); if (!ev) { modal(ui.ideaYm); $('#n-t').value = x[0]; ui.freshI = Number(d.i); return; } putFresh(ev, x); A.open({ id: ev.id, t: 'plan' }); toast(`「${x[0]}」を取り入れました。時刻と行き先を入れてください`); },
   fw(d) { ui.fw = d.v; ui.fn = 0; refresh(); }, fb(d) { ui.fb = Number(d.v); ui.fn = 0; refresh(); }, more() { ui.fn = (ui.fn || 0) + 3; refresh(); },
